@@ -372,6 +372,10 @@ window.addEventListener('DOMContentLoaded', () => {
   // Phaser game setup
   let phaserGame = null;
   function startPhaserGame() {
+    if (typeof Phaser === 'undefined') {
+      alert('Game engine failed to load. Check your internet connection or run via npm start.');
+      return;
+    }
     document.getElementById('gameCanvas').style.display = 'block';
     if (phaserGame) {
       phaserGame.destroy(true);
@@ -388,6 +392,8 @@ window.addEventListener('DOMContentLoaded', () => {
       },
       scene: MyHockeyScene
     });
+    // Expose for dev helpers
+    window.phaserGame = phaserGame;
   }
   // Expose to window for Start Match button
   window.startPhaserGame = startPhaserGame;
@@ -686,7 +692,8 @@ window.addEventListener('DOMContentLoaded', () => {
       this.updateDevHUDs();
       // Update username label to follow user-controlled player
       if (this.userNameLabel && this.teamA?.players?.length) {
-        const p = this.teamA.players[this.userControlledIndex];
+        const aOnIce = this.teamA.players.filter(pp=>pp.onIce);
+        const p = aOnIce[this.userControlledIndex % Math.max(1,aOnIce.length)];
         if (p?.container) {
           this.userNameLabel.setPosition(p.container.x, p.container.y - 28);
           this.userNameLabel.setVisible(!!currentUsername);
