@@ -1,0 +1,148 @@
+body {
+  margin: 0;
+  background: #111;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+header {
+  background: #300;
+  padding: 20px;
+}
+header h1 {
+  font-size: 2.2rem;
+  margin: 0;
+  color: #ff0000;
+  text-shadow: 2px 2px 0 #000;
+  display: inline-block;
+}
+.flags {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+.flags img {
+  width: 40px;
+  border: 2px solid #700;
+  border-radius: 4px;
+  box-shadow: 0 0 10px 2px #f00;
+  background: #400;
+  transition: transform 0.3s;
+}
+.flags img:hover {
+  transform: scale(1.2) rotate(-5deg);
+}
+.team-selection {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 30px;
+  margin: 20px auto;
+  max-width: 900px;
+  padding: 10px;
+}
+.team-panel {
+  width: 280px;
+  background: #222;
+  border: 2px solid #900;
+  padding: 10px;
+  border-radius: 5px;
+  text-align: left;
+}
+.start-game-btn {
+  margin-top: 20px;
+  padding: 12px 24px;
+  font-size: 1rem;
+  background: #d00;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+.start-game-btn:hover {
+  background: #a00;
+}
+#eventLog {
+  width: 100%;
+  max-width: 900px;
+  height: 180px;
+  margin: 20px auto;
+  background: #222;
+  border: 2px solid #900;
+  border-radius: 5px;
+  padding: 10px;
+  overflow-y: auto;
+  text-align: left;
+  font-size: 0.9rem;
+}
+#gameCanvas {
+  width: 100vw;
+  max-width: 900px;
+  height: 60vw;
+  max-height: 600px;
+  margin: 20px auto;
+  border: 2px solid #fff;
+  display: none;
+  margin: 20px auto;
+  max-width: 900px;
+  min-height: 540px;
+  background: #222;
+  border-radius: 10px;
+  box-shadow: 0 0 20px #900;
+}
+#chatContainer {
+  width: 100%;
+  max-width: 900px;
+  margin: 10px auto;
+  background: #222;
+  border: 2px solid #900;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+#chatMessages {
+  flex: 1;
+  min-height: 40px;
+  max-height: 120px;
+  overflow-y: auto;
+  background: #111;
+  color: #fff;
+  border-radius: 4px;
+  padding: 6px;
+  font-size: 0.95rem;
+}
+#chatInput {
+  flex: 0 0 180px;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #900;
+  font-size: 1rem;
+}
+#sendChatBtn {
+  padding: 8px 16px;
+  background: #d00;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 1rem;
+}
+@media (max-width: 600px) {
+  #gameCanvas, #eventLog, #chatContainer {
+    max-width: 100vw;
+    min-width: 0;
+    font-size: 0.9rem;
+  }
+  .team-panel {
+    width: 98vw;
+    margin: 0 auto 10px auto;
+  }
+  #chatInput {
+    flex: 1;
+    min-width: 0;
+  }
+}

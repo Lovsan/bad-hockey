@@ -341,42 +341,41 @@
         <br>Speed:${p.speed}, Pass:${p.passSkill}, Shot:${p.shotSkill}
       </li>`;
     });
-    data.goalies.forEach(g => {
-      html += `<li>
-        <strong>${g.name}</strong> (Goalie)
-        <br>Speed:${g.speed}, Pass:${g.passSkill}, Shot:${g.shotSkill}
-      </li>`;
-    });
-    html += `</ul>`;
-    rosterDiv.innerHTML = html;
-  }
-
-  /*******************************************
-   * 2) Building Teams & Starting the Game
-   *******************************************/
-  let phaserGame = null; // global reference
-  function startPhaserGame() {
-    if (phaserGame) {
-      phaserGame.destroy(true);
-      phaserGame = null;
-    }
-    document.getElementById("gameCanvas").style.display = "block";
-
-    // Create new Phaser game
-    phaserGame = new Phaser.Game({
-      type: Phaser.AUTO,
-      width: 1200,
-      height: 700,
-      parent: 'gameCanvas',
-      physics: {
-        default: 'arcade',
-        arcade: {
-          gravity: { y: 0 },
-          debug: false
+      myTeam.players.forEach(p => {
+        if (!p.container) return;
+        if (this.hasPuck === p) {
+          this.handlePuckCarrier(p);
+        } else {
+          if (p.isDefense) {
+            // Defenders: block path between puck and net
+            var netX = myTeam.isTeamA ? 100 : 1100;
+            var netY = 350;
+            var puckPosX = this.puck.x, puckPosY = this.puck.y;
+            // Position on line between puck and net, but not too close to puck
+            var t = 0.7;
+            var targetX = netX + (puckPosX - netX) * t + Phaser.Math.Between(-30, 30);
+            var targetY = netY + (puckPosY - netY) * t + Phaser.Math.Between(-30, 30);
+            this.movePlayerTowards(p, targetX, targetY, p.speed * 0.7);
+          } else {
+            // Forwards: seek open shooting position
+            var oppNetX = myTeam.isTeamA ? 1150 : 50;
+            var oppNetY = 350;
+            // Try to find open space near offensive zone
+            var offsetX = Phaser.Math.Between(-60, 60);
+            var offsetY = Phaser.Math.Between(-80, 80);
+            var baseX = isOffensive ? oppNetX - 120 : p.originalPosition.x;
+            var baseY = isOffensive ? oppNetY + offsetY : p.originalPosition.y;
+            // If not too close to puck, move to shooting lane
+            var distToPuck = Phaser.Math.Distance.Between(p.container.x, p.container.y, this.puck.x, this.puck.y);
+            if (distToPuck > 120) {
+              this.movePlayerTowards(p, baseX + offsetX, baseY, p.speed * 0.8);
+            } else {
+              // If close to puck, chase puck
+              this.chasePuck(p, isOffensive);
+            }
+          }
         }
-      },
-      scene: MyHockeyScene
-    });
+      });
   }
 
   // Helper to build a "team" object from ALL_TEAMS data
@@ -423,10 +422,44 @@
           { name: 'Duration', value: '3 minutes', inline: true }
         ]
       });
+        this.userControlledIndex = 0;
+        this.userControlKeys = this.input.keyboard.addKeys({
+          up: Phaser.Input.Keyboard.KeyCodes.W,
+          down: Phaser.Input.Keyboard.KeyCodes.S,
+          left: Phaser.Input.Keyboard.KeyCodes.A,
+          right: Phaser.Input.Keyboard.KeyCodes.D,
+          up2: Phaser.Input.Keyboard.KeyCodes.UP,
+          down2: Phaser.Input.Keyboard.KeyCodes.DOWN,
+          left2: Phaser.Input.Keyboard.KeyCodes.LEFT,
+          right2: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+          switch: Phaser.Input.Keyboard.KeyCodes.TAB
+        });
+
+        this.input.keyboard.on('keydown-TAB', (event) => {
+          event.preventDefault();
+          this.userControlledIndex = (this.userControlledIndex + 1) % this.teamA.players.length;
+        });
+      // Puck trail
+      this.puckTrail = [];
+      this.puckTrailMax = 30;
 
       // Create Rink
       this.createField();
 
+          // User control for Team A
+          let controlled = this.teamA.players[this.userControlledIndex];
+          let moveX = 0, moveY = 0, speed = controlled.speed || 200;
+          if (this.userControlKeys.left.isDown || this.userControlKeys.left2.isDown) moveX -= 1;
+          if (this.userControlKeys.right.isDown || this.userControlKeys.right2.isDown) moveX += 1;
+          if (this.userControlKeys.up.isDown || this.userControlKeys.up2.isDown) moveY -= 1;
+          if (this.userControlKeys.down.isDown || this.userControlKeys.down2.isDown) moveY += 1;
+          if (moveX !== 0 || moveY !== 0) {
+            let mag = Math.sqrt(moveX*moveX + moveY*moveY);
+            controlled.container.body.setVelocity((moveX/mag)*speed, (moveY/mag)*speed);
+            if (controlled.container.playerSprite) {
+              controlled.container.playerSprite.rotation = Math.atan2(moveY, moveX);
+            }
+          }
       // Create Players
       this.createTeamPlayers(this.teamA);
       this.createTeamPlayers(this.teamB);
@@ -501,19 +534,50 @@
 
       // Puck friction if free
       if (!this.hasPuck) {
-        this.puck.body.velocity.x *= 0.98;
-        this.puck.body.velocity.y *= 0.98;
+        this.puck.body.velocity.x *= 0.985;
+        this.puck.body.velocity.y *= 0.985;
+        // Puck rotation based on velocity
+        let vel = this.puck.body.velocity;
+        let speed = Math.sqrt(vel.x*vel.x + vel.y*vel.y);
+        this.puck.rotation += speed * 0.002;
       } else {
         // stick to carrier
         this.puck.x = this.hasPuck.container.x;
         this.puck.y = this.hasPuck.container.y;
+        this.puck.rotation = 0;
       }
 
+      // Puck trail logic
+      this.puckTrail.push({x: this.puck.x, y: this.puck.y, t: this.time.now});
+      if (this.puckTrail.length > this.puckTrailMax) this.puckTrail.shift();
+
       // AI
-      this.updateTeamAI(this.teamA, this.teamB);
-      this.updateTeamAI(this.teamB, this.teamA);
+    this.updateTeamAI(this.teamA, this.teamB);
+    this.updateTeamAI(this.teamB, this.teamA);
 
       this.checkGoals();
+    }
+    renderPuckTrail() {
+      if (!this.puckTrailGfx) {
+        this.puckTrailGfx = this.add.graphics();
+        this.puckTrailGfx.setDepth(1);
+      }
+      let g = this.puckTrailGfx;
+      g.clear();
+      if (!this.puckTrail || !this.puckTrail.length) return;
+      for (let i = 0; i < this.puckTrail.length; i++) {
+        let pt = this.puckTrail[i];
+        let alpha = (i+1) / this.puckTrail.length * 0.5;
+        let color = Phaser.Display.Color.Interpolate.ColorWithColor(
+          {r:0, g:255, b:255}, // cyan
+          {r:255, g:0, b:255}, // magenta
+          this.puckTrail.length,
+          i
+        );
+        let colInt = Phaser.Display.Color.GetColor(color.r, color.g, color.b);
+        g.fillStyle(colInt, alpha);
+        g.fillCircle(pt.x, pt.y, 10 - i*0.2);
+      }
     }
 
     createField() {
@@ -585,27 +649,36 @@
       team.goalie.team = team;
     }
 
-    createPlayerContainer(x, y, color, labelText) {
-      let container = this.add.container(x, y);
+    update() {
+      if (!this.isGameActive || this.isPaused) return;
 
-      let circle = this.add.graphics();
-      circle.fillStyle(color);
-      circle.lineStyle(2, 0x000000);
-      circle.fillCircle(0, 0, 15);
-      circle.strokeCircle(0, 0, 15);
+      // Puck friction if free
+      if (!this.hasPuck) {
+        this.puck.body.velocity.x *= 0.985;
+        this.puck.body.velocity.y *= 0.985;
+        // Puck rotation based on velocity
+        let vel = this.puck.body.velocity;
+        let speed = Math.sqrt(vel.x*vel.x + vel.y*vel.y);
+        this.puck.rotation += speed * 0.002;
+      } else {
+        // stick to carrier
+        this.puck.x = this.hasPuck.container.x;
+        this.puck.y = this.hasPuck.container.y;
+        this.puck.rotation = 0;
+      }
 
-      let txt = this.add.text(0, 0, labelText, {
-        fontSize: '14px', color: '#000', fontStyle: 'bold'
-      }).setOrigin(0.5);
+      // Puck trail logic
+      this.puckTrail.push({x: this.puck.x, y: this.puck.y, t: this.time.now});
+      if (this.puckTrail.length > this.puckTrailMax) this.puckTrail.shift();
 
-      container.add(circle);
-      container.add(txt);
+      // AI
+      this.updateTeamAI(this.teamA, this.teamB);
+      this.updateTeamAI(this.teamB, this.teamA);
 
-      this.physics.add.existing(container);
-      container.body.setCircle(15);
-      container.body.setCollideWorldBounds(true);
+      this.checkGoals();
 
-      return container;
+      // Render puck trail after all updates
+      this.renderPuckTrail();
     }
 
     createPuck() {
@@ -653,9 +726,8 @@
      ****************************************/
     updateTeamAI(myTeam, oppTeam) {
       // If puck is in "myTeam's offense zone," let defenders cross center
-      // if myTeam is the left side => offense zone => x>600
-      const puckX = this.puck.x;
-      const isOffensive = myTeam.isTeamA ? (puckX>600) : (puckX<600);
+        const puckX = this.puck.x;
+        const isOffensive = myTeam.isTeamA ? (puckX > 600) : (puckX < 600);
 
       // Forwards/defenders
       myTeam.players.forEach(p => {
@@ -663,7 +735,34 @@
         if (this.hasPuck === p) {
           this.handlePuckCarrier(p);
         } else {
-          this.decideMovement(p, isOffensive);
+          if (p.isDefense) {
+            // Defenders: block path between puck and net
+            let netX = myTeam.isTeamA ? 100 : 1100;
+            let netY = 350;
+            let puckX = this.puck.x, puckY = this.puck.y;
+            // Position on line between puck and net, but not too close to puck
+            let t = 0.7;
+            let targetX = netX + (puckX - netX) * t + Phaser.Math.Between(-30,30);
+            let targetY = netY + (puckY - netY) * t + Phaser.Math.Between(-30,30);
+            this.movePlayerTowards(p, targetX, targetY, p.speed*0.7);
+          } else {
+            // Forwards: seek open shooting position
+            let oppNetX = myTeam.isTeamA ? 1150 : 50;
+            let oppNetY = 350;
+            // Try to find open space near offensive zone
+            let offsetX = Phaser.Math.Between(-60,60);
+            let offsetY = Phaser.Math.Between(-80,80);
+            let baseX = isOffensive ? oppNetX-120 : p.originalPosition.x;
+            let baseY = isOffensive ? oppNetY+offsetY : p.originalPosition.y;
+            // If not too close to puck, move to shooting lane
+            let distToPuck = Phaser.Math.Distance.Between(p.container.x, p.container.y, this.puck.x, this.puck.y);
+            if (distToPuck > 120) {
+              this.movePlayerTowards(p, baseX+offsetX, baseY, p.speed*0.8);
+            } else {
+              // If close to puck, chase puck
+              this.chasePuck(p, isOffensive);
+            }
+          }
         }
       });
 
@@ -713,6 +812,10 @@
         Math.cos(angle)*spd,
         Math.sin(angle)*spd
       );
+      // Skating animation: rotate sprite slightly in direction of movement
+      if (player.container.playerSprite) {
+        player.container.playerSprite.rotation = angle + Phaser.Math.Between(-0.1, 0.1);
+      }
     }
 
     handlePuckCarrier(player) {
@@ -751,6 +854,10 @@
         this.movePlayerTowards(player, player.originalPosition.x, player.originalPosition.y, (player.speed||200)*0.3);
       } else {
         player.container.body.setVelocity(0,0);
+        // Reset sprite rotation when stopped
+        if (player.container.playerSprite) {
+          player.container.playerSprite.rotation = 0;
+        }
       }
     }
 
@@ -787,6 +894,16 @@
     passPuck(carrier, target) {
       if (this.hasPuck !== carrier) return;
       this.logEvent(`${carrier.name} passes to ${target.name}`);
+      // Passing animation: scale up sprite briefly
+      if (carrier.container.playerSprite) {
+        this.tweens.add({
+          targets: carrier.container.playerSprite,
+          scale: 1.3,
+          duration: 120,
+          yoyo: true,
+          repeat: 0
+        });
+      }
       let angle = Phaser.Math.Angle.Between(
         carrier.container.x, carrier.container.y,
         target.container.x, target.container.y
@@ -799,6 +916,16 @@
     attemptShot(player) {
       if (this.hasPuck !== player) return;
       this.logEvent(`${player.name} takes a shot!`);
+      // Shooting animation: scale up sprite briefly
+      if (player.container.playerSprite) {
+        this.tweens.add({
+          targets: player.container.playerSprite,
+          scale: 1.4,
+          duration: 100,
+          yoyo: true,
+          repeat: 0
+        });
+      }
       let goalX = player.container.x<600 ? 1150 : 50;
       let angle = Phaser.Math.Angle.Between(player.container.x, player.container.y, goalX, 350);
       let shotSpeed = 400 + (player.shotSkill||50); // how much is shotspeed if shotskill is 50 = 450

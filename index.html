@@ -293,5 +293,40 @@
     <p>Built with passion for hockey fans everywhere</p>
     <p>&copy; 2025 - Let's make this game a slap shot success! <span class="emoji">🏒</span></p>
   </footer>
+  <title>Bad Hockey Multiplayer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script defer src="game.js"></script>
+  <script>
+    // Parse multiplayer params from URL
+    const params = new URLSearchParams(window.location.search);
+    const multiplayer = params.get('multiplayer');
+    const player = params.get('player');
+    if (multiplayer && player !== null) {
+      window.setupMultiplayer(multiplayer, parseInt(player));
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>BAD HOCKEY</h1>
+    <div class="flags">
+      <img src="https://flagcdn.com/ca.svg" alt="Canada">
+      <img src="https://flagcdn.com/fi.svg" alt="Finland">
+      <img src="https://flagcdn.com/se.svg" alt="Sweden">
+      <img src="https://flagcdn.com/us.svg" alt="USA">
+    </div>
+  </header>
+  <div class="team-selection" id="teamSelection"></div>
+  <button class="start-game-btn" id="startGameBtn">Start Game</button>
+  <div id="eventLog"></div>
+  <div id="gameCanvas"></div>
+  <div id="chatContainer">
+    <div id="chatMessages"></div>
+    <input id="chatInput" type="text" placeholder="Type a message..." />
+    <button id="sendChatBtn">Send</button>
+  </div>
 </body>
 </html>
