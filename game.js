@@ -156,18 +156,25 @@ window.addEventListener('DOMContentLoaded', () => {
           const dx = e.touches[0].clientX - touchStartX;
           const dy = e.touches[0].clientY - touchStartY;
           if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-            let controlled = teamA.players[userControlledIndex];
-            let speed = controlled.speed || 200;
-            let mag = Math.sqrt(dx*dx + dy*dy);
-            controlled.container.body.setVelocity((dx/mag)*speed, (dy/mag)*speed);
-            sendPlayerMove(controlled.container.x, controlled.container.y);
+            const scene = window.phaserGame?.scene?.scenes?.[0];
+            if (!scene || !scene.teamA) return;
+            const onIce = scene.teamA.players.filter(p=>p.onIce);
+            const controlled = onIce.length ? onIce[scene.userControlledIndex % onIce.length] : null;
+            if (controlled?.container?.body) {
+              const speed = controlled.speed || 200;
+              const mag = Math.max(1, Math.sqrt(dx*dx + dy*dy));
+              controlled.container.body.setVelocity((dx/mag)*speed, (dy/mag)*speed);
+              sendPlayerMove(controlled.container.x, controlled.container.y);
+            }
             lastMove = Date.now();
           }
         }
       });
       gameCanvas.addEventListener('touchend', e => {
-        let controlled = teamA.players[userControlledIndex];
-        controlled.container.body.setVelocity(0,0);
+        const scene = window.phaserGame?.scene?.scenes?.[0];
+        const onIce = scene?.teamA?.players?.filter(p=>p.onIce) || [];
+        const controlled = onIce.length ? onIce[scene.userControlledIndex % onIce.length] : null;
+        if (controlled?.container?.body) controlled.container.body.setVelocity(0,0);
         // If quick tap, treat as shoot
         if (Date.now() - lastMove < 200) {
           if (window.phaserGame && window.phaserGame.scene && window.phaserGame.scene.scenes) {
@@ -383,9 +390,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     phaserGame = new Phaser.Game({
       type: Phaser.AUTO,
-      width: 900,
-      height: 540,
+      width: 1200,
+      height: 700,
       parent: 'gameCanvas',
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 1200, height: 700 },
       physics: {
         default: 'arcade',
         arcade: { gravity: { y: 0 }, debug: false }
