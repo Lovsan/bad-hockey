@@ -503,7 +503,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Lines widget (top center)
   this.linesWidget = this.add.text(600, 30, '', { fontSize: '16px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
   this.linesWidget.setDepth(210);
-      // Manual Change Lines button (bottom-right)
+      // Manual Change Lines button Team A (bottom-right)
       this.changeLinesBtn = this.add.text(1120, 580, 'Change Lines', { fontSize: '16px', color: '#fff', backgroundColor: '#900', padding: {x:10,y:6} })
         .setOrigin(1,1).setInteractive({ useHandCursor: true });
       this.changeLinesBtn.setDepth(210);
@@ -512,6 +512,16 @@ window.addEventListener('DOMContentLoaded', () => {
         const ctx = this.getTacticalContext(this.teamA);
         const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
         if (safe) this.requestLineChange(this.teamA);
+      });
+      // Manual Change Lines button Team B (bottom-left)
+      this.changeLinesBtnB = this.add.text(80, 580, 'Change Lines', { fontSize: '16px', color: '#fff', backgroundColor: '#090', padding: {x:10,y:6} })
+        .setOrigin(0,1).setInteractive({ useHandCursor: true });
+      this.changeLinesBtnB.setDepth(210);
+      this.changeLinesBtnB.on('pointerdown', () => {
+        if ((window.BH_SETTINGS?.lineChangesMode||'auto') !== 'manual') return;
+        const ctx = this.getTacticalContext(this.teamB);
+        const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
+        if (safe) this.requestLineChange(this.teamB);
       });
       // Overlap for puck pickup
       [...this.teamA.players, this.teamA.goalie].forEach(p => {
@@ -747,14 +757,24 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     updateChangeLinesButton() {
-      if (!this.changeLinesBtn) return;
       const manual = (window.BH_SETTINGS?.lineChangesMode||'auto') === 'manual';
-      this.changeLinesBtn.setVisible(manual);
+      if (this.changeLinesBtn) this.changeLinesBtn.setVisible(manual);
+      if (this.changeLinesBtnB) this.changeLinesBtnB.setVisible(manual);
       if (!manual) return;
-      const ctx = this.getTacticalContext(this.teamA);
-      const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
-      this.changeLinesBtn.setAlpha(safe ? 1.0 : 0.5);
-      this.changeLinesBtn.setText(safe ? 'Change Lines' : 'Change Lines (wait)');
+      // Team A state
+      if (this.changeLinesBtn) {
+        const ctxA = this.getTacticalContext(this.teamA);
+        const safeA = !(ctxA.possession==='us' && ctxA.zone==='offensive');
+        this.changeLinesBtn.setAlpha(safeA ? 1.0 : 0.5);
+        this.changeLinesBtn.setText(safeA ? 'Change Lines' : 'Change Lines (wait)');
+      }
+      // Team B state
+      if (this.changeLinesBtnB) {
+        const ctxB = this.getTacticalContext(this.teamB);
+        const safeB = !(ctxB.possession==='us' && ctxB.zone==='offensive');
+        this.changeLinesBtnB.setAlpha(safeB ? 1.0 : 0.5);
+        this.changeLinesBtnB.setText(safeB ? 'Change Lines' : 'Change Lines (wait)');
+      }
     }
 
     updateLinesWidget() {
@@ -1723,11 +1743,15 @@ window.addEventListener('DOMContentLoaded', () => {
       const dIdx = ((team.currentDefensePair||0) + 1);
       const who = team.isTeamA ? 'Team A' : 'Team B';
       const msg = `${who} switched to F${fIdx}/D${dIdx}`;
+      const col = this.teamColorToCss(team?.color);
       if (!this.lineToast) {
-        this.lineToast = this.add.text(600, 86, msg, { fontSize: '18px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
+        this.lineToast = this.add.text(600, 86, msg, { fontSize: '18px', color: col, backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
         this.lineToast.setDepth(230);
       } else {
         this.lineToast.setText(msg);
+        if (col) {
+          this.lineToast.setStyle({ color: col });
+        }
         this.lineToast.setVisible(true);
         this.lineToast.setAlpha(1);
       }
@@ -1740,6 +1764,15 @@ window.addEventListener('DOMContentLoaded', () => {
         duration: 500,
         onComplete: () => { if (this.lineToast) this.lineToast.setVisible(false); }
       });
+    }
+
+    teamColorToCss(colorInt) {
+      if (typeof colorInt !== 'number') return '#fff';
+      const r = (colorInt >> 16) & 0xff;
+      const g = (colorInt >> 8) & 0xff;
+      const b = colorInt & 0xff;
+      const toHex = (n) => n.toString(16).padStart(2, '0');
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
     }
   }
 
