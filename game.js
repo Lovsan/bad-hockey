@@ -614,6 +614,10 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!carrier || !carrier.team) return;
       const mates = carrier.team.players.filter(p => p !== carrier && p.container);
       const tol = (window.BH_SETTINGS?.passLaneTol) || 32;
+      let bestTo = null;
+      if (window.BH_SETTINGS?.smartPassing && this.debugBestPass && this.debugBestPass.from===carrier) {
+        bestTo = this.debugBestPass.to;
+      }
       mates.forEach(m => {
         // Compute min distance of each opponent to the segment to gauge difficulty
         const oppTeam = carrier.team.isTeamA ? this.teamB : this.teamA;
@@ -632,7 +636,8 @@ window.addEventListener('DOMContentLoaded', () => {
           else if (minD < tol * 1.5) color = 0xffd166; // yellow
           else color = 0x06d6a0; // green
         }
-        g.lineStyle(2, color, 0.9);
+  const thick = (bestTo===m) ? 4 : 2;
+  g.lineStyle(thick, color, 0.95);
         g.beginPath();
         g.moveTo(ax, ay);
         g.lineTo(bx, by);
@@ -850,6 +855,14 @@ window.addEventListener('DOMContentLoaded', () => {
       const defX = ctx.attackingRight ? ctx.blueOur - 60 : ctx.blueOur + 60;
       const jitter = (min,max)=>Phaser.Math.Between(min,max);
       const role = player.role || (player.isDefense?'D':'F');
+      if (window.BH_SETTINGS?.breakoutPlays && ctx.possession==='us' && ctx.zone==='defensive') {
+        const wallX = ctx.attackingRight ? ctx.blueOur - 20 : ctx.blueOur + 20;
+        if (role==='LD') return { x: ctx.ourNetX + (ctx.attackingRight? 40 : -40), y: yMid + jitter(-20,20) };
+        if (role==='RD') return { x: defX - (ctx.attackingRight? 30 : -30), y: yTop + jitter(-10,10) };
+        if (role==='LW') return { x: wallX, y: yTop + jitter(-20,10) };
+        if (role==='RW') return { x: wallX, y: yBot + jitter(-10,20) };
+        if (role==='C')  return { x: defX - 20, y: yMid + jitter(-12,12) };
+      }
       if (ctx.possession === 'us') {
         if (ctx.zone === 'offensive') {
           if (role==='LW') return { x: offHashX + jitter(-20,20), y: yTop + jitter(-20,20) };
@@ -939,7 +952,14 @@ window.addEventListener('DOMContentLoaded', () => {
         this.attemptShot(player);
         return;
       }
-      const mate = this.findOpenTeammate(player, player.team.players);
+      let mate = null;
+      if (window.BH_SETTINGS?.smartPassing) {
+        const best = this.getBestPassTarget(player, player.team.players, ctx);
+        this.debugBestPass = best && best.mate ? { from: player, to: best.mate } : null;
+        mate = best && best.score > 0.5 ? best.mate : null;
+      } else {
+        mate = this.findOpenTeammate(player, player.team.players);
+      }
       if (mate && this.isPassOpen(player, mate)) {
         const angleToMate = Math.abs(Phaser.Math.Angle.Between(player.container.x, player.container.y, mate.container.x, mate.container.y));
         const basePass = inSlot ? 10 : 22;
@@ -973,6 +993,39 @@ window.addEventListener('DOMContentLoaded', () => {
       const b = c1 / c2;
       const bx2 = x1 + b*vx, by2 = y1 + b*vy;
       return Math.hypot(px - bx2, py - by2);
+    }
+
+    minLaneDistance(from, to, oppTeam) {
+      const ax = from.container.x, ay = from.container.y;
+      const bx = to.container.x, by = to.container.y;
+      let minD = Infinity;
+      for (const opp of oppTeam.players) {
+        const d = this.pointToSegmentDistance(opp.container.x, opp.container.y, ax, ay, bx, by);
+        if (d < minD) minD = d;
+      }
+      return minD;
+    }
+
+    getBestPassTarget(carrier, teammates, ctx) {
+      const passRange = (window.BH_SETTINGS?.passRange) || 300;
+      const tol = (window.BH_SETTINGS?.passLaneTol) || 32;
+      const oppTeam = carrier.team.isTeamA ? this.teamB : this.teamA;
+      let best = { mate: null, score: -1, minD: 0 };
+      for (const m of teammates) {
+        if (m === carrier || !m.container) continue;
+        const d = Phaser.Math.Distance.Between(carrier.container.x, carrier.container.y, m.container.x, m.container.y);
+        if (d > passRange) continue;
+        const minD = this.minLaneDistance(carrier, m, oppTeam);
+        const openness = Phaser.Math.Clamp(minD / tol, 0, 2);
+        const passSkill = (m.passSkill||50)/100;
+        const dx = (ctx.attackingRight ? (m.container.x - carrier.container.x) : (carrier.container.x - m.container.x));
+        const progress = Phaser.Math.Clamp(dx / 200, -1, 1);
+        const mid = 185; const width = 120;
+        const distScore = Math.max(0, 1 - Math.abs(d - mid)/width);
+        const raw = 0.55*openness + 0.2*progress + 0.15*distScore + 0.1*passSkill;
+        if (raw > best.score) best = { mate: m, score: raw, minD };
+      }
+      return best;
     }
 
     decideMovement(player, isOffensive) {

@@ -144,6 +144,14 @@
               <input id="showShotCone" type="checkbox" /> Show Shot Cone
             </label>
             <small style="opacity:0.85;">Visualize the current estimated shot spread cone for the puck carrier.</small>
+            <label style="display:flex; align-items:center; gap:8px;">
+              <input id="smartPassing" type="checkbox" /> Smart Passing
+            </label>
+            <small style="opacity:0.85;">Chooses the best open teammate using lane openness, distance and direction to attack.</small>
+            <label style="display:flex; align-items:center; gap:8px;">
+              <input id="breakoutPlays" type="checkbox" /> Breakout Plays
+            </label>
+            <small style="opacity:0.85;">Structured outlets in the defensive zone: boards/center lanes with support.</small>
           </div>
         </div>
       </div>
@@ -217,7 +225,7 @@
       // Settings wiring
       // Load persisted settings (if available)
       const stored = (() => { try { return JSON.parse(localStorage.getItem('bh_settings')||'null'); } catch(e){ return null; } })();
-  const defaults = { shotAccuracy:70, shotPowerPct:100, passLaneTol:32, aiPassFreqPct:100, goalieDiffPct:100, periodLen:90, showPassDebug:false, devMode:false, passRange:300, assistWindow:3000, passLaneDifficultyColors:false, showShotCone:false };
+  const defaults = { shotAccuracy:70, shotPowerPct:100, passLaneTol:32, aiPassFreqPct:100, goalieDiffPct:100, periodLen:90, showPassDebug:false, devMode:false, passRange:300, assistWindow:3000, passLaneDifficultyColors:false, showShotCone:false, smartPassing:false, breakoutPlays:false };
       const settings = window.BH_SETTINGS = Object.assign({}, defaults, stored || {});
 
       const saveSettings = () => {
@@ -254,6 +262,8 @@
   bind('assistWindow', 'assistWindowVal', 'assistWindow');
   bind('passLaneDifficultyColors', null, 'passLaneDifficultyColors', (v)=>!!v);
   bind('showShotCone', null, 'showShotCone', (v)=>!!v);
+  bind('smartPassing', null, 'smartPassing', (v)=>!!v);
+  bind('breakoutPlays', null, 'breakoutPlays', (v)=>!!v);
   // Toggle dev section visibility
   const devPanel = document.getElementById('devSettings');
   const devCb = document.getElementById('devMode');
@@ -274,7 +284,9 @@
           passRange: 'passRange',
           assistWindow: 'assistWindow',
           passLaneDifficultyColors: 'passLaneDifficultyColors',
-          showShotCone: 'showShotCone'
+          showShotCone: 'showShotCone',
+          smartPassing: 'smartPassing',
+          breakoutPlays: 'breakoutPlays'
         })) {
           const input = document.getElementById(v);
           if (input) {
