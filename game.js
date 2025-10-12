@@ -420,11 +420,18 @@ window.addEventListener('DOMContentLoaded', () => {
   let audioCtx = null;
 
   function preloadSounds(scene) {
-    // Attempt to load remote assets; if they 404 we'll guard usage in create()
-    scene.load.audio('goal', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/goal.mp3');
-    scene.load.audio('shot', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/shot.mp3');
-    scene.load.audio('pass', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/pass.mp3');
-    scene.load.audio('bgmusic', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/bgmusic.mp3');
+    // Prefer local assets if present; otherwise try remote. Usage is guarded.
+    const audioBaseLocal = '';
+    const audioBaseCdn = 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets';
+    scene.load.audio('goal', `${audioBaseLocal}goal.mp3`);
+    scene.load.audio('shot', `${audioBaseLocal}shot.mp3`);
+    scene.load.audio('pass', `${audioBaseLocal}pass.mp3`);
+    scene.load.audio('bgmusic', `${audioBaseLocal}bgmusic.mp3`);
+    // Also queue CDN as alternate keys (optional future use)
+    scene.load.audio('goal_cdn', `${audioBaseCdn}/goal.mp3`);
+    scene.load.audio('shot_cdn', `${audioBaseCdn}/shot.mp3`);
+    scene.load.audio('pass_cdn', `${audioBaseCdn}/pass.mp3`);
+    scene.load.audio('bgmusic_cdn', `${audioBaseCdn}/bgmusic.mp3`);
   }
 
   class MyHockeyScene extends Phaser.Scene {
@@ -433,13 +440,21 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     preload() {
       preloadSounds(this);
-      // Particle texture (guarded in use if missing)
-      this.load.image('goalParticle', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/goal-particle.png');
+  // Particle texture (local first)
+  this.load.image('goalParticle', 'goal-particle.png');
     }
     create() {
-      // Safe audio creation: only add if present in cache
+      // Safe audio creation with local->CDN fallback
       const hasAudio = (k) => !!(this.cache?.audio && (this.cache.audio.has?.(k) || this.cache.audio.exists?.(k)));
-      const safeAddSound = (k, cfg) => hasAudio(k) ? this.sound.add(k, cfg) : null;
+      const pickAudioKey = (base) => {
+        if (hasAudio(base)) return base;
+        const cdn = `${base}_cdn`;
+        return hasAudio(cdn) ? cdn : null;
+      };
+      const safeAddSound = (base, cfg) => {
+        const key = pickAudioKey(base);
+        return key ? this.sound.add(key, cfg) : null;
+      };
       sounds.goal = safeAddSound('goal');
       sounds.shot = safeAddSound('shot');
       sounds.pass = safeAddSound('pass');
@@ -448,6 +463,16 @@ window.addEventListener('DOMContentLoaded', () => {
       // Prepare WebAudio fallback if needed
       if (!this.sound || !this.sound.locked) {
         try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+      }
+      // Ensure a local particle texture exists even if remote load failed
+      if (!this.textures?.exists?.('goalParticle')) {
+        const gfx = this.make.graphics({ x:0, y:0, add:false });
+        gfx.fillStyle(0xfff176, 1);
+        gfx.fillCircle(16, 16, 8);
+        gfx.lineStyle(2, 0xff8f00, 1);
+        gfx.strokeCircle(16, 16, 8);
+        gfx.generateTexture('goalParticle', 32, 32);
+        gfx.destroy();
       }
       // Build teams
       const teamASelect = document.getElementById('teamASelect');
