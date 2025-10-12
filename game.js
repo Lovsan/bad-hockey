@@ -493,6 +493,9 @@ window.addEventListener('DOMContentLoaded', () => {
   // Username label above controlled player
   this.userNameLabel = this.add.text(0, 0, currentUsername ? currentUsername : '', { fontSize: '14px', color: '#fffa', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 1.2);
       this.updateScoreboard();
+  // Lines widget (top center)
+  this.linesWidget = this.add.text(600, 30, '', { fontSize: '16px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
+  this.linesWidget.setDepth(210);
       // Overlap for puck pickup
       [...this.teamA.players, this.teamA.goalie].forEach(p => {
         this.physics.add.overlap(p.container, this.puck, () => {
@@ -690,6 +693,7 @@ window.addEventListener('DOMContentLoaded', () => {
       this.renderShotCone();
       // Dev HUD labels
       this.updateDevHUDs();
+  this.updateLinesWidget();
       // Update username label to follow user-controlled player
       if (this.userNameLabel && this.teamA?.players?.length) {
         const aOnIce = this.teamA.players.filter(pp=>pp.onIce);
@@ -716,6 +720,26 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!this.isGameActive && !this.isPaused && this.gameTimer <= 0) {
         showSummaryScreen(this, this.teamA, this.teamB);
       }
+    }
+
+    updateLinesWidget() {
+      if (!this.linesWidget) return;
+      const fIdxA = (this.teamA.currentForwardLine||0)+1;
+      const dIdxA = (this.teamA.currentDefensePair||0)+1;
+      const fIdxB = (this.teamB.currentForwardLine||0)+1;
+      const dIdxB = (this.teamB.currentDefensePair||0)+1;
+      // Recommend change if elapsed > 1.25x line length or multiple players below 35% stamina
+      const maxSec = (window.BH_SETTINGS?.lineLengthSec)||40;
+      const elapsedA = (this.time.now - (this.teamA._lineStartTime||this.time.now))/1000;
+      const tiredA = this.teamA.players.filter(p=>p.onIce && (p.stamina||100) < 35).length >= 2;
+      const suggestA = elapsedA > maxSec*1.25 || tiredA;
+      const markA = suggestA ? ' ⏱' : '';
+      const elapsedB = (this.time.now - (this.teamB._lineStartTime||this.time.now))/1000;
+      const tiredB = this.teamB.players.filter(p=>p.onIce && (p.stamina||100) < 35).length >= 2;
+      const suggestB = elapsedB > maxSec*1.25 || tiredB;
+      const markB = suggestB ? ' ⏱' : '';
+      this.linesWidget.setText(`A F${fIdxA}/D${dIdxA}${markA}   |   B F${fIdxB}/D${dIdxB}${markB}`);
+      this.linesWidget.setVisible(true);
     }
 
     updatePauseOverlay() {
@@ -906,6 +930,13 @@ window.addEventListener('DOMContentLoaded', () => {
         p.devHud = this.add.text(x, y - 36, '', { fontSize: '12px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
         p.devHud.setDepth(5);
         p.devHud.setVisible(false);
+        // Dev stamina bar
+        p.stamBg = this.add.rectangle(x, y + 22, 30, 4, 0x000000, 0.6).setOrigin(0.5);
+        p.stamFill = this.add.rectangle(x, y + 22, 28, 3, 0x00ff88, 0.9).setOrigin(0.5);
+        p.stamBg.setDepth(4);
+        p.stamFill.setDepth(4);
+        p.stamBg.setVisible(false);
+        p.stamFill.setVisible(false);
       };
       // Spawn current on-ice units
       const onIce = [];
@@ -997,6 +1028,17 @@ window.addEventListener('DOMContentLoaded', () => {
         const col = energy > 66 ? '#00ff88' : energy > 33 ? '#ffd166' : '#ff4d4d';
         p.devHud.setColor(col);
         p.devHud.setVisible(show);
+        // Stamina bars
+        if (p.stamBg && p.stamFill) {
+          p.stamBg.setPosition(p.container.x, p.container.y + 22);
+          p.stamFill.setPosition(p.container.x, p.container.y + 22);
+          const w = Phaser.Math.Clamp((energy/100) * 28, 1, 28);
+          p.stamFill.width = w;
+          const c = energy > 66 ? 0x00ff88 : energy > 33 ? 0xffd166 : 0xff4d4d;
+          p.stamFill.fillColor = c;
+          p.stamBg.setVisible(show);
+          p.stamFill.setVisible(show);
+        }
       };
       this.teamA.players.forEach(updateOne);
       this.teamB.players.forEach(updateOne);
@@ -1046,6 +1088,8 @@ window.addEventListener('DOMContentLoaded', () => {
         p.onIce = false;
         if (p.container) { p.container.destroy(); p.container = null; }
         if (p.devHud) { p.devHud.destroy(); p.devHud = null; }
+        if (p.stamBg) { p.stamBg.destroy(); p.stamBg = null; }
+        if (p.stamFill) { p.stamFill.destroy(); p.stamFill = null; }
       });
       // Place new on-ice units
       const baseX = team.isTeamA ? 300 : 900;
@@ -1067,6 +1111,13 @@ window.addEventListener('DOMContentLoaded', () => {
         p.devHud = this.add.text(x, y - 36, '', { fontSize: '12px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
         p.devHud.setDepth(5);
         p.devHud.setVisible(false);
+        // Dev stamina bar
+        p.stamBg = this.add.rectangle(x, y + 22, 30, 4, 0x000000, 0.6).setOrigin(0.5);
+        p.stamFill = this.add.rectangle(x, y + 22, 28, 3, 0x00ff88, 0.9).setOrigin(0.5);
+        p.stamBg.setDepth(4);
+        p.stamFill.setDepth(4);
+        p.stamBg.setVisible(false);
+        p.stamFill.setVisible(false);
       };
       const onIce = [];
       (team.lines.forwards[team.currentForwardLine] || []).forEach(p=>onIce.push(p));
