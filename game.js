@@ -448,8 +448,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     preload() {
       preloadSounds(this);
-  // Particle texture (local first)
-  this.load.image('goalParticle', 'goal-particle.png');
+      // Particle texture is generated at runtime to avoid loader errors when missing
     }
     create() {
       // Safe audio creation with local->CDN fallback
@@ -1724,7 +1723,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     resetPositions(team) {
-      team.players.forEach(p => {
+      team.players.filter(p=>p.onIce && p.container).forEach(p => {
         p.container.x = p.originalPosition.x;
         p.container.y = p.originalPosition.y;
         p.container.body.setVelocity(0,0);
@@ -1762,7 +1761,7 @@ window.addEventListener('DOMContentLoaded', () => {
         'LD': { x: cx + dir*160, y: cy - 40 },
         'RD': { x: cx + dir*160, y: cy + 40 }
       };
-      team.players.forEach(p => {
+      team.players.filter(p=>p.onIce && p.container).forEach(p => {
         const r = p.role || (p.isDefense? 'D': 'F');
         const s = spots[r] || { x: cx + dir*140, y: cy };
         p.container.x = s.x; p.container.y = s.y;
