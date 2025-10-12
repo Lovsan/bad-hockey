@@ -9,6 +9,10 @@ let multiplayerReady = [false, false];
 let currentUsername = null;
 
 function setupMultiplayer(code, index) {
+  if (typeof io === 'undefined') {
+    alert('Multiplayer requires the Node server. Please run npm start to enable sockets.');
+    return;
+  }
   socket = io();
   multiplayerCode = code;
   isMultiplayer = true;
@@ -62,7 +66,11 @@ function sendPuckUpdate(x, y) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  socket = io();
+  if (typeof io !== 'undefined') {
+    socket = io();
+  } else {
+    socket = null;
+  }
   // Username/Login UI
   const loginModal = document.getElementById('loginModal');
   const loginBtn = document.getElementById('loginBtn');
@@ -106,7 +114,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       currentUsername = data.username;
       localStorage.setItem('bh_username', currentUsername);
-      socket.emit('set_username', { username: currentUsername });
+  socket?.emit('set_username', { username: currentUsername });
       renderUserBar();
       closeLogin();
     } catch (e) {
@@ -126,7 +134,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const saved = localStorage.getItem('bh_username');
   if (saved) {
     currentUsername = saved;
-    socket.emit('set_username', { username: currentUsername });
+    socket?.emit('set_username', { username: currentUsername });
   }
   renderUserBar();
 
@@ -179,17 +187,21 @@ window.addEventListener('DOMContentLoaded', () => {
   const chatMessages = document.getElementById('chatMessages');
   sendChatBtn.onclick = () => {
     if (chatInput.value.trim()) {
+      if (!socket) {
+        alert('Chat requires the server. Run npm start to enable chat.');
+        return;
+      }
       socket.emit('chat', chatInput.value.trim());
       chatInput.value = '';
     }
   };
-  socket.on('chat', msg => {
+  socket?.on('chat', msg => {
     const div = document.createElement('div');
     div.textContent = msg;
     chatMessages.appendChild(div);
     chatMessages.scrollTop = chatMessages.scrollHeight;
   });
-  socket.on('system', payload => {
+  socket?.on('system', payload => {
     const div = document.createElement('div');
     div.style.opacity = '0.8';
     div.textContent = payload.message;
@@ -508,6 +520,12 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         // If we turn off Dev Mode while paused, hide overlay
         this.updatePauseOverlay();
+        if (settings.devMode) {
+          this.showDevHints();
+          this.time.delayedCall(2000, () => { this.hideDevHints(); });
+        } else {
+          this.hideDevHints();
+        }
       });
       // Timer event (handles periods and intermission)
       this.time.addEvent({
@@ -546,6 +564,11 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       // Opening faceoff
       this.startFaceoff('center');
+      // Show Dev hints briefly if Dev Mode is enabled
+      if (window.BH_SETTINGS?.devMode) {
+        this.showDevHints();
+        this.time.delayedCall(2500, () => { this.hideDevHints(); });
+      }
     }
 
     update() {
@@ -1464,6 +1487,18 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
     hideOverlay() { if (this.overlay) this.overlay.setVisible(false); }
+
+    showDevHints() {
+      const text = 'Dev: F9 toggle • P pause • . step';
+      if (!this.devHints) {
+        this.devHints = this.add.text(600, 140, text, { fontSize: '18px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
+        this.devHints.setDepth(260);
+      } else {
+        this.devHints.setText(text);
+        this.devHints.setVisible(true);
+      }
+    }
+    hideDevHints() { if (this.devHints) this.devHints.setVisible(false); }
   }
 
   let gameStats = {
