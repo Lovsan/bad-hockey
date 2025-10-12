@@ -417,6 +417,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   let sounds = {};
   let music;
+  let audioCtx = null;
 
   function preloadSounds(scene) {
     // Attempt to load remote assets; if they 404 we'll guard usage in create()
@@ -444,6 +445,10 @@ window.addEventListener('DOMContentLoaded', () => {
       sounds.pass = safeAddSound('pass');
       music = safeAddSound('bgmusic', { loop: true, volume: 0.5 });
       if (music) { try { music.play(); } catch(e) {} }
+      // Prepare WebAudio fallback if needed
+      if (!this.sound || !this.sound.locked) {
+        try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+      }
       // Build teams
       const teamASelect = document.getElementById('teamASelect');
       const teamBSelect = document.getElementById('teamBSelect');
@@ -606,6 +611,14 @@ window.addEventListener('DOMContentLoaded', () => {
         } else {
           this.hideDevHints();
         }
+      });
+      // Quick help overlay (H)
+      this.input.keyboard.on('keydown-H', () => {
+        this.showHelpOverlay();
+      });
+      // Pause menu (Esc)
+      this.input.keyboard.on('keydown-ESC', () => {
+        this.togglePauseMenu();
       });
       // Timer event (handles periods and intermission)
       this.time.addEvent({
@@ -1532,6 +1545,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (this.hasPuck !== carrier) return;
       logEvent(`${carrier.name} passes to ${target.name}`);
       if (sounds.pass) sounds.pass.play();
+  else this.playTone('pass');
       if (carrier.container.playerSprite) {
         this.tweens.add({
           targets: carrier.container.playerSprite,
@@ -1559,7 +1573,8 @@ window.addEventListener('DOMContentLoaded', () => {
     attemptShot(player, opts) {
       if (this.hasPuck !== player) return;
       logEvent(`${player.name} takes a shot!`);
-      if (sounds.shot) sounds.shot.play();
+  if (sounds.shot) sounds.shot.play();
+  else this.playTone('shot');
       if (player.container.playerSprite) {
         this.tweens.add({
           targets: player.container.playerSprite,
@@ -1610,7 +1625,8 @@ window.addEventListener('DOMContentLoaded', () => {
     handleGoalScored(scoringTeam) {
       this.isGameActive = false;
       logEvent(`GOAL!!! ${scoringTeam.name} scored!`);
-      if (sounds.goal) sounds.goal.play();
+  if (sounds.goal) sounds.goal.play();
+  else this.playTone('goal');
       // Score flash
       this.tweens.add({
         targets: this.scoreText,
@@ -1636,6 +1652,8 @@ window.addEventListener('DOMContentLoaded', () => {
         blendMode: 'ADD'
         });
         this.time.delayedCall(1200, () => { emitter && emitter.stop && emitter.stop(); });
+      } else {
+        this.spawnGoalConfetti();
       }
       this.tweens.add({
         targets: this.scoreText,
@@ -1781,6 +1799,95 @@ window.addEventListener('DOMContentLoaded', () => {
       const b = colorInt & 0xff;
       const toHex = (n) => n.toString(16).padStart(2, '0');
       return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+
+    // --- Fallback helpers ---
+    playTone(kind) {
+      try {
+        const ctx = audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+        if (!ctx) return;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = kind==='goal' ? 'triangle' : (kind==='shot' ? 'square' : 'sine');
+        const base = kind==='goal' ? 440 : (kind==='shot' ? 660 : 520);
+        o.frequency.value = base;
+        g.gain.value = 0.06;
+        o.connect(g); g.connect(ctx.destination);
+        o.start();
+        const dur = kind==='goal' ? 0.35 : (kind==='shot' ? 0.15 : 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        o.stop(ctx.currentTime + dur + 0.02);
+      } catch(e) {}
+    }
+
+    spawnGoalConfetti() {
+      const colors = [0xff5252, 0x40c4ff, 0xffd740, 0x69f0ae, 0xb388ff];
+      for (let i=0;i<28;i++) {
+        const x = Phaser.Math.Between(440, 760);
+        const y = Phaser.Math.Between(220, 420);
+        const c = this.add.circle(x, y, Phaser.Math.Between(3,5), colors[i%colors.length]);
+        c.setDepth(180);
+        const dx = Phaser.Math.Between(-160, 160);
+        const dy = Phaser.Math.Between(-120, 120);
+        this.tweens.add({ targets: c, x: x+dx, y: y+dy, alpha: 0, duration: 900, ease: 'Quad.easeOut', onComplete: () => c.destroy() });
+      }
+    }
+
+    // --- Help & Pause Menu ---
+    showHelpOverlay() {
+      const text = 'WASD/Arrows: Move  •  Space: Shoot  •  TAB: Switch  •  L/O: Change Lines (Manual)  •  Esc: Menu  •  H: Help  •  P/. & F9: Dev';
+      if (!this.helpOverlay) {
+        this.helpOverlay = this.add.text(600, 520, text, { fontSize: '14px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
+        this.helpOverlay.setDepth(260);
+      } else {
+        this.helpOverlay.setText(text);
+        this.helpOverlay.setVisible(true);
+        this.helpOverlay.setAlpha(1);
+      }
+      this.tweens.killTweensOf(this.helpOverlay);
+      this.tweens.add({ targets: this.helpOverlay, alpha: 0, delay: 2500, duration: 500, onComplete: () => this.helpOverlay && this.helpOverlay.setVisible(false) });
+    }
+
+    buildPauseMenu() {
+      if (this.pauseMenu) return;
+      const bgW=480, bgH=320;
+      const cont = this.add.container(600, 320);
+      const bg = this.add.rectangle(0, 0, bgW, bgH, 0x111111, 0.95).setStrokeStyle(2, 0x990000);
+      const title = this.add.text(0, -bgH/2 + 28, 'Pause', { fontSize: '24px', color: '#ffdddd' }).setOrigin(0.5);
+      const makeBtn = (y, label, onClick) => {
+        const t = this.add.text(0, y, label, { fontSize: '16px', color: '#fff', backgroundColor:'#222', padding:{x:8,y:6} }).setOrigin(0.5).setInteractive({useHandCursor:true});
+        t.on('pointerdown', onClick);
+        return t;
+      };
+      const resumeBtn = makeBtn(-100, 'Resume', () => this.togglePauseMenu(false));
+      const passLanesBtn = makeBtn(-50, '', () => { const s=window.BH_SETTINGS||{}; s.showPassDebug=!s.showPassDebug; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
+      const shotConeBtn = makeBtn(-10, '', () => { const s=window.BH_SETTINGS||{}; s.showShotCone=!s.showShotCone; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
+      const smartPassBtn = makeBtn(30, '', () => { const s=window.BH_SETTINGS||{}; s.smartPassing=!s.smartPassing; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
+      const breakoutBtn = makeBtn(70, '', () => { const s=window.BH_SETTINGS||{}; s.breakoutPlays=!s.breakoutPlays; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
+      const linesModeBtn = makeBtn(110, '', () => { const s=window.BH_SETTINGS||{}; s.lineChangesMode = (s.lineChangesMode==='manual'?'auto':'manual'); this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
+      cont.add([bg, title, resumeBtn, passLanesBtn, shotConeBtn, smartPassBtn, breakoutBtn, linesModeBtn]);
+      cont.setDepth(300);
+      cont.setVisible(false);
+      this.pauseMenu = { cont, passLanesBtn, shotConeBtn, smartPassBtn, breakoutBtn, linesModeBtn };
+      this.updatePauseMenuLabels();
+    }
+
+    updatePauseMenuLabels() {
+      if (!this.pauseMenu) return;
+      const s = window.BH_SETTINGS || {};
+      this.pauseMenu.passLanesBtn.setText(`Show Pass Lanes: ${s.showPassDebug? 'On':'Off'}`);
+      this.pauseMenu.shotConeBtn.setText(`Show Shot Cone: ${s.showShotCone? 'On':'Off'}`);
+      this.pauseMenu.smartPassBtn.setText(`Smart Passing: ${s.smartPassing? 'On':'Off'}`);
+      this.pauseMenu.breakoutBtn.setText(`Breakout Plays: ${s.breakoutPlays? 'On':'Off'}`);
+      this.pauseMenu.linesModeBtn.setText(`Line Changes: ${s.lineChangesMode==='manual'?'Manual':'Auto'}`);
+    }
+
+    togglePauseMenu(force) {
+      this.buildPauseMenu();
+      const show = (typeof force==='boolean') ? force : !(this.pauseMenu?.cont.visible);
+      this.pauseMenu.cont.setVisible(show);
+      this.isPaused = show || this.isPaused; // entering menu pauses; leaving resumes
+      if (!show) this.isPaused = false;
     }
   }
 
