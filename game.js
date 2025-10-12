@@ -114,7 +114,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       currentUsername = data.username;
       localStorage.setItem('bh_username', currentUsername);
-  socket?.emit('set_username', { username: currentUsername });
+        socket?.emit('set_username', { username: currentUsername });
       renderUserBar();
       closeLogin();
     } catch (e) {
@@ -209,6 +209,18 @@ window.addEventListener('DOMContentLoaded', () => {
     chatMessages.scrollTop = chatMessages.scrollHeight;
   });
 
+  // Server status indicator
+  const serverStatusDot = document.getElementById('serverStatusDot');
+  const serverStatusText = document.getElementById('serverStatusText');
+  const setServerStatus = (ok) => {
+    if (!serverStatusDot || !serverStatusText) return;
+    serverStatusDot.style.background = ok ? '#00c853' : '#999';
+    serverStatusText.textContent = ok ? 'Online' : 'Offline';
+  };
+  setServerStatus(!!socket);
+  socket?.on('connect', () => setServerStatus(true));
+  socket?.on('disconnect', () => setServerStatus(false));
+
   /*******************************************
    * 1) Roster Data & Team Selection
    *******************************************/
@@ -219,8 +231,13 @@ window.addEventListener('DOMContentLoaded', () => {
         { name: "Connor McDavid",  position: "Forward", isDefense: false, speed: 230, passSkill: 90, shotSkill: 100 },
         { name: "Sidney Crosby",   position: "Forward", isDefense: false, speed: 210, passSkill: 85, shotSkill: 85 },
         { name: "Nathan MacKinnon",position: "Forward", isDefense: false, speed: 225, passSkill: 85, shotSkill: 90 },
+        { name: "Mitch Marner",    position: "Forward", isDefense: false, speed: 205, passSkill: 90, shotSkill: 80 },
+        { name: "Brad Marchand",   position: "Forward", isDefense: false, speed: 200, passSkill: 78, shotSkill: 82 },
+        { name: "Brayden Point",   position: "Forward", isDefense: false, speed: 215, passSkill: 80, shotSkill: 86 },
         { name: "Cale Makar",      position: "Defense", isDefense: true,  speed: 220, passSkill: 80, shotSkill: 75 },
-        { name: "Shea Weber",      position: "Defense", isDefense: true,  speed: 170, passSkill: 50, shotSkill: 85 }
+        { name: "Shea Weber",      position: "Defense", isDefense: true,  speed: 170, passSkill: 50, shotSkill: 85 },
+        { name: "Morgan Rielly",   position: "Defense", isDefense: true,  speed: 190, passSkill: 70, shotSkill: 72 },
+        { name: "Drew Doughty",    position: "Defense", isDefense: true,  speed: 185, passSkill: 68, shotSkill: 76 }
       ],
       goalies: [
         { name: "Carey Price", position: "Goalie", speed: 120, passSkill: 30, shotSkill: 20 }
@@ -232,8 +249,13 @@ window.addEventListener('DOMContentLoaded', () => {
         { name: "Aleksander Barkov", position: "Forward", isDefense: false, speed: 220, passSkill: 85, shotSkill: 85 },
         { name: "Mikko Rantanen",    position: "Forward", isDefense: false, speed: 215, passSkill: 80, shotSkill: 90 },
         { name: "Sebastian Aho",     position: "Forward", isDefense: false, speed: 220, passSkill: 85, shotSkill: 85 },
+        { name: "Patrik Laine",      position: "Forward", isDefense: false, speed: 205, passSkill: 70, shotSkill: 92 },
+        { name: "Teuvo Teravainen",  position: "Forward", isDefense: false, speed: 205, passSkill: 82, shotSkill: 78 },
+        { name: "Jesse Puljujarvi",  position: "Forward", isDefense: false, speed: 200, passSkill: 65, shotSkill: 74 },
         { name: "Miro Heiskanen",    position: "Defense", isDefense: true,  speed: 210, passSkill: 70, shotSkill: 70 },
-        { name: "Esa Lindell",       position: "Defense", isDefense: true,  speed: 170, passSkill: 55, shotSkill: 60 }
+        { name: "Esa Lindell",       position: "Defense", isDefense: true,  speed: 170, passSkill: 55, shotSkill: 60 },
+        { name: "Rasmus Ristolainen",position: "Defense", isDefense: true,  speed: 175, passSkill: 60, shotSkill: 68 },
+        { name: "Olli Maatta",       position: "Defense", isDefense: true,  speed: 165, passSkill: 58, shotSkill: 62 }
       ],
       goalies: [
         { name: "Juuse Saros", position: "Goalie", speed: 120, passSkill: 30, shotSkill: 20 }
@@ -245,8 +267,13 @@ window.addEventListener('DOMContentLoaded', () => {
         { name: "Filip Forsberg",  position: "Forward", isDefense: false, speed: 210, passSkill: 80, shotSkill: 88 },
         { name: "Mika Zibanejad",  position: "Forward", isDefense: false, speed: 215, passSkill: 80, shotSkill: 85 },
         { name: "Elias Pettersson",position: "Forward", isDefense: false, speed: 220, passSkill: 90, shotSkill: 90 },
+        { name: "William Nylander", position: "Forward", isDefense: false, speed: 210, passSkill: 84, shotSkill: 87 },
+        { name: "Gabriel Landeskog",position: "Forward", isDefense: false, speed: 205, passSkill: 78, shotSkill: 84 },
+        { name: "William Karlsson", position: "Forward", isDefense: false, speed: 205, passSkill: 76, shotSkill: 82 },
         { name: "Victor Hedman",   position: "Defense", isDefense: true,  speed: 200, passSkill: 70, shotSkill: 80 },
-        { name: "Erik Karlsson",   position: "Defense", isDefense: true,  speed: 190, passSkill: 65, shotSkill: 78 }
+        { name: "Erik Karlsson",   position: "Defense", isDefense: true,  speed: 190, passSkill: 65, shotSkill: 78 },
+        { name: "Hampus Lindholm", position: "Defense", isDefense: true,  speed: 185, passSkill: 66, shotSkill: 72 },
+        { name: "Mattias Ekholm",  position: "Defense", isDefense: true,  speed: 180, passSkill: 64, shotSkill: 74 }
       ],
       goalies: [
         { name: "Henrik Lundqvist", position: "Goalie", speed: 120, passSkill: 30, shotSkill: 20 }
@@ -258,8 +285,13 @@ window.addEventListener('DOMContentLoaded', () => {
         { name: "Auston Matthews", position: "Forward", isDefense: false, speed: 220, passSkill: 85, shotSkill: 90 },
         { name: "Jack Eichel",     position: "Forward", isDefense: false, speed: 210, passSkill: 80, shotSkill: 88 },
         { name: "Matthew Tkachuk", position: "Forward", isDefense: false, speed: 205, passSkill: 75, shotSkill: 85 },
+        { name: "Patrick Kane",    position: "Forward", isDefense: false, speed: 205, passSkill: 88, shotSkill: 86 },
+        { name: "Kyle Connor",     position: "Forward", isDefense: false, speed: 210, passSkill: 76, shotSkill: 88 },
+        { name: "Johnny Gaudreau", position: "Forward", isDefense: false, speed: 200, passSkill: 84, shotSkill: 82 },
         { name: "Adam Fox",        position: "Defense", isDefense: true,  speed: 200, passSkill: 65, shotSkill: 70 },
-        { name: "Quinn Hughes",    position: "Defense", isDefense: true,  speed: 190, passSkill: 60, shotSkill: 70 }
+        { name: "Quinn Hughes",    position: "Defense", isDefense: true,  speed: 190, passSkill: 60, shotSkill: 70 },
+        { name: "John Carlson",    position: "Defense", isDefense: true,  speed: 185, passSkill: 68, shotSkill: 76 },
+        { name: "Jacob Trouba",    position: "Defense", isDefense: true,  speed: 180, passSkill: 62, shotSkill: 74 }
       ],
       goalies: [
         { name: "Connor Hellebuyck", position: "Goalie", speed: 120, passSkill: 30, shotSkill: 20 }
@@ -430,8 +462,15 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       this.input.keyboard.on('keydown-TAB', (event) => {
         event.preventDefault();
-        this.userControlledIndex = (this.userControlledIndex + 1) % this.teamA.players.length;
+        const onIceA = this.teamA.players.filter(p=>p.onIce);
+        if (!onIceA.length) return;
+        this.userControlledIndex = (this.userControlledIndex + 1) % onIceA.length;
         this.updateUserLabel();
+      });
+      // Manual line change (Team A) with 'L'
+      this.input.keyboard.on('keydown-L', () => {
+        if ((window.BH_SETTINGS?.lineChangesMode||'auto') !== 'manual') return;
+        this.requestLineChange(this.teamA);
       });
       // Puck trail
       this.puckTrail = [];
@@ -811,51 +850,76 @@ window.addEventListener('DOMContentLoaded', () => {
     createTeamPlayers(team) {
       const baseX = team.isTeamA ? 300 : 900;
       const baseY = 350;
-      let forwards = team.players.filter(p=>!p.isDefense);
-      let defenses = team.players.filter(p=>p.isDefense);
-      // Assign roles deterministically
-      if (forwards.length >= 3) {
-        forwards[0].role = 'LW';
-        forwards[1].role = 'C';
-        forwards[2].role = 'RW';
-      } else {
-        forwards.forEach((p,i)=>{ p.role = ['LW','C','RW'][i] || 'F'; });
+      // Build lines: 3 forward lines (LW-C-RW) and 2 D pairs (LD-RD)
+      const F = team.players.filter(p=>!p.isDefense);
+      const D = team.players.filter(p=>p.isDefense);
+      // Ensure roles within each line
+      const roleF = ['LW','C','RW'];
+      const roleD = ['LD','RD'];
+      team.lines = { forwards: [], defense: [] };
+      for (let i=0; i<Math.min(3, Math.floor(F.length/3)); i++) {
+        const seg = F.slice(i*3, i*3+3);
+        seg.forEach((p, idx)=> p.role = roleF[idx] || 'F');
+        team.lines.forwards.push(seg);
       }
-      if (defenses.length >= 2) {
-        defenses[0].role = 'LD';
-        defenses[1].role = 'RD';
-      } else {
-        defenses.forEach((p,i)=>{ p.role = i===0?'LD':'RD'; });
+      for (let i=0; i<Math.min(2, Math.floor(D.length/2)); i++) {
+        const seg = D.slice(i*2, i*2+2);
+        seg.forEach((p, idx)=> p.role = roleD[idx] || 'D');
+        team.lines.defense.push(seg);
       }
-      let forwardCount = 0;
-      let defenseCount = 0;
-      team.players.forEach(p => {
+      // If not enough, fallback assign first 3F and 2D roles
+      if (!team.lines.forwards.length && F.length) {
+        const seg = F.slice(0, Math.min(3, F.length));
+        seg.forEach((p, idx)=> p.role = roleF[idx] || 'F');
+        team.lines.forwards.push(seg);
+      }
+      if (!team.lines.defense.length && D.length) {
+        const seg = D.slice(0, Math.min(2, D.length));
+        seg.forEach((p, idx)=> p.role = roleD[idx] || 'D');
+        team.lines.defense.push(seg);
+      }
+      team.currentForwardLine = 0;
+      team.currentDefensePair = 0;
+      const placeSkater = (p) => {
         let x, y;
         if (!p.isDefense) {
           x = baseX + (p.role==='C'?0:(p.role==='LW'?-20:20));
           y = baseY + (p.role==='C'?0:(p.role==='LW'?-60:60));
-          forwardCount++;
         } else {
           x = team.isTeamA ? 200 : 1000;
           y = baseY + (p.role==='LD'?-40:40);
-          defenseCount++;
         }
         const cont = this.createPlayerContainer(x, y, team.color, p.role || (p.isDefense?"D":"F"));
         p.container = cont;
         p.originalPosition = { x, y };
         p.team = team;
         p.stamina = 100;
+        p.onIce = true;
         // Dev HUD label (role + energy), toggled in Dev Mode
         p.devHud = this.add.text(x, y - 36, '', { fontSize: '12px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
         p.devHud.setDepth(5);
         p.devHud.setVisible(false);
+      };
+      // Spawn current on-ice units
+      const onIce = [];
+      (team.lines.forwards[team.currentForwardLine] || []).forEach(p=>onIce.push(p));
+      (team.lines.defense[team.currentDefensePair] || []).forEach(p=>onIce.push(p));
+      onIce.forEach(placeSkater);
+      // Bench the rest without containers yet
+      team.players.forEach(p => {
+        if (!onIce.includes(p)) {
+          p.onIce = false;
+        }
       });
+      // Goalie
       const gx = team.isTeamA ? 100 : 1100;
       const gy = 350;
       const gCont = this.createPlayerContainer(gx, gy, 0xffffff, "G");
       team.goalie.container = gCont;
       team.goalie.originalPosition = { x: gx, y: gy };
       team.goalie.team = team;
+      // Line change timers
+      team._lineStartTime = this.time.now;
     }
 
     createPlayerContainer(x, y, color, labelText) {
@@ -936,10 +1000,13 @@ window.addEventListener('DOMContentLoaded', () => {
       const context = this.getTacticalContext(myTeam);
       // Separation to avoid bunching
       this.applySeparation(myTeam);
-      myTeam.players.forEach((p, idx) => {
+      myTeam.players.filter(p=>p.onIce).forEach((p, idx) => {
         if (!p.container) return;
         // Do not override user-controlled player on Team A
-        if (myTeam.isTeamA && idx === this.userControlledIndex) return;
+        if (myTeam.isTeamA) {
+          const aOnIce = myTeam.players.filter(pp=>pp.onIce);
+          if (idx === this.userControlledIndex) return;
+        }
         if (this.hasPuck === p) {
           this.puckCarrierBehavior(p, context);
         } else {
@@ -948,6 +1015,59 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       });
       this.defendGoal(myTeam.goalie);
+      // Auto line change by time / stamina
+      const mode = (window.BH_SETTINGS?.lineChangesMode)||'auto';
+      if (mode === 'auto') {
+        const maxSec = (window.BH_SETTINGS?.lineLengthSec)||40;
+        const elapsed = (this.time.now - (myTeam._lineStartTime||this.time.now)) / 1000;
+        const tired = myTeam.players.filter(p=>p.onIce).some(p => (p.stamina||100) < 40);
+        if (elapsed > maxSec || tired) {
+          // Prefer changes when we don't have clear possession in O-zone
+          const ctx = this.getTacticalContext(myTeam);
+          const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
+          if (safe) this.requestLineChange(myTeam);
+        }
+      }
+    }
+
+    requestLineChange(team) {
+      // Swap to next lines
+      team.currentForwardLine = (team.currentForwardLine + 1) % team.lines.forwards.length;
+      team.currentDefensePair = (team.currentDefensePair + 1) % team.lines.defense.length;
+      // Remove current on-ice containers
+      team.players.filter(p=>p.onIce).forEach(p => {
+        p.onIce = false;
+        if (p.container) { p.container.destroy(); p.container = null; }
+        if (p.devHud) { p.devHud.destroy(); p.devHud = null; }
+      });
+      // Place new on-ice units
+      const baseX = team.isTeamA ? 300 : 900;
+      const baseY = 350;
+      const placeSkater = (p) => {
+        let x, y;
+        if (!p.isDefense) {
+          x = baseX + (p.role==='C'?0:(p.role==='LW'?-20:20));
+          y = baseY + (p.role==='C'?0:(p.role==='LW'?-60:60));
+        } else {
+          x = team.isTeamA ? 200 : 1000;
+          y = baseY + (p.role==='LD'?-40:40);
+        }
+        const cont = this.createPlayerContainer(x, y, team.color, p.role || (p.isDefense?"D":"F"));
+        p.container = cont;
+        p.originalPosition = { x, y };
+        p.onIce = true;
+        // Dev HUD
+        p.devHud = this.add.text(x, y - 36, '', { fontSize: '12px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+        p.devHud.setDepth(5);
+        p.devHud.setVisible(false);
+      };
+      const onIce = [];
+      (team.lines.forwards[team.currentForwardLine] || []).forEach(p=>onIce.push(p));
+      (team.lines.defense[team.currentDefensePair] || []).forEach(p=>onIce.push(p));
+      onIce.forEach(placeSkater);
+      team._lineStartTime = this.time.now;
+      // Reset user control index to 0 within on-ice set
+      if (team.isTeamA) this.userControlledIndex = 0;
     }
 
     staminaFactor(player) {

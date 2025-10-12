@@ -152,6 +152,17 @@
               <input id="breakoutPlays" type="checkbox" /> Breakout Plays
             </label>
             <small style="opacity:0.85;">Structured outlets in the defensive zone: boards/center lanes with support.</small>
+            <label>Line Changes Mode
+              <select id="lineChangesMode">
+                <option value="auto">Auto</option>
+                <option value="manual">Manual</option>
+              </select>
+            </label>
+            <small style="opacity:0.85;">Auto changes lines based on time/stamina. Manual lets you trigger changes.</small>
+            <label>Line Length (sec) <span id="lineLengthVal">40</span>
+              <input id="lineLength" type="range" min="20" max="90" step="5" value="40" />
+            </label>
+            <small style="opacity:0.85;">Approximate time between automatic line changes.</small>
           </div>
         </div>
       </div>
@@ -160,6 +171,13 @@
       <div id="eventLog"></div>
       <div id="gameCanvas"></div>
       <div id="chatContainer">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+          <strong>Lobby Chat</strong>
+          <span id="serverStatus" style="font-size:0.9rem; opacity:0.9; display:flex; align-items:center; gap:6px;">
+            <span id="serverStatusDot" style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#999;"></span>
+            <span id="serverStatusText">Offline</span>
+          </span>
+        </div>
         <div id="chatMessages"></div>
         <input id="chatInput" type="text" placeholder="Type a message..." />
         <button id="sendChatBtn">Send</button>
@@ -224,8 +242,8 @@
       });
       // Settings wiring
       // Load persisted settings (if available)
-      const stored = (() => { try { return JSON.parse(localStorage.getItem('bh_settings')||'null'); } catch(e){ return null; } })();
-  const defaults = { shotAccuracy:70, shotPowerPct:100, passLaneTol:32, aiPassFreqPct:100, goalieDiffPct:100, periodLen:90, showPassDebug:false, devMode:false, passRange:300, assistWindow:3000, passLaneDifficultyColors:false, showShotCone:false, smartPassing:false, breakoutPlays:false };
+    const stored = (() => { try { return JSON.parse(localStorage.getItem('bh_settings')||'null'); } catch(e){ return null; } })();
+  const defaults = { shotAccuracy:70, shotPowerPct:100, passLaneTol:32, aiPassFreqPct:100, goalieDiffPct:100, periodLen:90, showPassDebug:false, devMode:false, passRange:300, assistWindow:3000, passLaneDifficultyColors:false, showShotCone:false, smartPassing:false, breakoutPlays:false, lineChangesMode:'auto', lineLengthSec:40 };
       const settings = window.BH_SETTINGS = Object.assign({}, defaults, stored || {});
 
       const saveSettings = () => {
@@ -264,6 +282,8 @@
   bind('showShotCone', null, 'showShotCone', (v)=>!!v);
   bind('smartPassing', null, 'smartPassing', (v)=>!!v);
   bind('breakoutPlays', null, 'breakoutPlays', (v)=>!!v);
+  bind('lineChangesMode', null, 'lineChangesMode', (v)=>v);
+  bind('lineLength', 'lineLengthVal', 'lineLengthSec');
   // Toggle dev section visibility
   const devPanel = document.getElementById('devSettings');
   const devCb = document.getElementById('devMode');
@@ -286,7 +306,9 @@
           passLaneDifficultyColors: 'passLaneDifficultyColors',
           showShotCone: 'showShotCone',
           smartPassing: 'smartPassing',
-          breakoutPlays: 'breakoutPlays'
+          breakoutPlays: 'breakoutPlays',
+          lineChangesMode: 'lineChangesMode',
+          lineLengthSec: 'lineLength'
         })) {
           const input = document.getElementById(v);
           if (input) {
