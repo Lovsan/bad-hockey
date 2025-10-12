@@ -396,6 +396,7 @@ window.addEventListener('DOMContentLoaded', () => {
       this.teamB = buildTeam(teamBSelect.value, false);
   this.isGameActive = true;
   this.isPaused = false;
+  this.frameCounter = 0;
   this.hasPuck = null;
   // Period system (short for demo)
   this.totalPeriods = 3;
@@ -495,6 +496,19 @@ window.addEventListener('DOMContentLoaded', () => {
           this.stepOnce = true;
         }
       });
+      // Dev Mode runtime toggle (F9): updates settings, checkbox, dev panel visibility
+      this.input.keyboard.on('keydown-F9', () => {
+        const settings = window.BH_SETTINGS || (window.BH_SETTINGS = {});
+        settings.devMode = !settings.devMode;
+        try { localStorage.setItem('bh_settings', JSON.stringify(settings)); } catch(e) {}
+        const cb = document.getElementById('devMode');
+        if (cb) {
+          cb.checked = !!settings.devMode;
+          cb.dispatchEvent(new Event('input'));
+        }
+        // If we turn off Dev Mode while paused, hide overlay
+        this.updatePauseOverlay();
+      });
       // Timer event (handles periods and intermission)
       this.time.addEvent({
         delay: 1000,
@@ -540,10 +554,13 @@ window.addEventListener('DOMContentLoaded', () => {
         if (window.BH_SETTINGS?.devMode && this.stepOnce) {
           this.stepOnce = false;
           this.doGameStep();
+          this.frameCounter++;
+          this.updatePauseOverlay();
         }
         return;
       }
       this.doGameStep();
+      this.frameCounter++;
     }
 
     doGameStep() {
@@ -637,7 +654,12 @@ window.addEventListener('DOMContentLoaded', () => {
         this.pauseLabel = this.add.text(600, 100, 'PAUSED (Dev)', { fontSize: '26px', color: '#fff', backgroundColor: '#000', padding: {x:12,y:6} }).setOrigin(0.5);
         this.pauseLabel.setDepth(250);
       }
-      this.pauseLabel.setVisible(!!this.isPaused && !!window.BH_SETTINGS?.devMode);
+      const show = !!this.isPaused && !!window.BH_SETTINGS?.devMode;
+      if (show) {
+        const fc = this.frameCounter || 0;
+        this.pauseLabel.setText(`PAUSED (Dev)  •  frame ${fc}`);
+      }
+      this.pauseLabel.setVisible(show);
     }
 
     // --- MyHockeyScene helpers ---
