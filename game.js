@@ -478,6 +478,13 @@ window.addEventListener('DOMContentLoaded', () => {
         if ((window.BH_SETTINGS?.lineChangesMode||'auto') !== 'manual') return;
         this.requestLineChange(this.teamA);
       });
+      // Manual line change (Team B) with 'O'
+      this.input.keyboard.on('keydown-O', () => {
+        if ((window.BH_SETTINGS?.lineChangesMode||'auto') !== 'manual') return;
+        const ctx = this.getTacticalContext(this.teamB);
+        const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
+        if (safe) this.requestLineChange(this.teamB);
+      });
       // Puck trail
       this.puckTrail = [];
       this.puckTrailMax = 30;
@@ -1109,8 +1116,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
     requestLineChange(team) {
       // Swap to next lines
-      team.currentForwardLine = (team.currentForwardLine + 1) % team.lines.forwards.length;
-      team.currentDefensePair = (team.currentDefensePair + 1) % team.lines.defense.length;
+      const fCount = Math.max(1, team.lines.forwards.length || 0);
+      const dCount = Math.max(1, team.lines.defense.length || 0);
+      team.currentForwardLine = (team.currentForwardLine + 1) % fCount;
+      team.currentDefensePair = (team.currentDefensePair + 1) % dCount;
       // Remove current on-ice containers
       team.players.filter(p=>p.onIce).forEach(p => {
         p.onIce = false;
@@ -1154,6 +1163,8 @@ window.addEventListener('DOMContentLoaded', () => {
       team._lineStartTime = this.time.now;
       // Reset user control index to 0 within on-ice set
       if (team.isTeamA) this.userControlledIndex = 0;
+      // Toast notify
+      this.showLineChangeToast(team);
     }
 
     staminaFactor(player) {
@@ -1705,6 +1716,31 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
     hideDevHints() { if (this.devHints) this.devHints.setVisible(false); }
+
+    // Toast overlay for line changes
+    showLineChangeToast(team) {
+      const fIdx = ((team.currentForwardLine||0) + 1);
+      const dIdx = ((team.currentDefensePair||0) + 1);
+      const who = team.isTeamA ? 'Team A' : 'Team B';
+      const msg = `${who} switched to F${fIdx}/D${dIdx}`;
+      if (!this.lineToast) {
+        this.lineToast = this.add.text(600, 86, msg, { fontSize: '18px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
+        this.lineToast.setDepth(230);
+      } else {
+        this.lineToast.setText(msg);
+        this.lineToast.setVisible(true);
+        this.lineToast.setAlpha(1);
+      }
+      // Simple fade-out
+      this.tweens.killTweensOf(this.lineToast);
+      this.tweens.add({
+        targets: this.lineToast,
+        alpha: 0,
+        delay: 900,
+        duration: 500,
+        onComplete: () => { if (this.lineToast) this.lineToast.setVisible(false); }
+      });
+    }
   }
 
   let gameStats = {
