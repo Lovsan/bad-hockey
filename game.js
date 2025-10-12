@@ -490,12 +490,22 @@ window.addEventListener('DOMContentLoaded', () => {
       this.createPuck();
       // Create UI (score text, timer)
       this.createUI();
-  // Username label above controlled player
-  this.userNameLabel = this.add.text(0, 0, currentUsername ? currentUsername : '', { fontSize: '14px', color: '#fffa', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 1.2);
+  // Username + controlled player label above controlled player
+  this.userNameLabel = this.add.text(0, 0, currentUsername ? currentUsername : '', { fontSize: '14px', color: '#fffa', stroke: '#000', strokeThickness: 3, backgroundColor: '#0008', padding: {x:6,y:3} }).setOrigin(0.5, 1.2);
       this.updateScoreboard();
   // Lines widget (top center)
   this.linesWidget = this.add.text(600, 30, '', { fontSize: '16px', color: '#fff', backgroundColor: '#000', padding: {x:10,y:6} }).setOrigin(0.5);
   this.linesWidget.setDepth(210);
+      // Manual Change Lines button (bottom-right)
+      this.changeLinesBtn = this.add.text(1120, 580, 'Change Lines', { fontSize: '16px', color: '#fff', backgroundColor: '#900', padding: {x:10,y:6} })
+        .setOrigin(1,1).setInteractive({ useHandCursor: true });
+      this.changeLinesBtn.setDepth(210);
+      this.changeLinesBtn.on('pointerdown', () => {
+        if ((window.BH_SETTINGS?.lineChangesMode||'auto') !== 'manual') return;
+        const ctx = this.getTacticalContext(this.teamA);
+        const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
+        if (safe) this.requestLineChange(this.teamA);
+      });
       // Overlap for puck pickup
       [...this.teamA.players, this.teamA.goalie].forEach(p => {
         this.physics.add.overlap(p.container, this.puck, () => {
@@ -694,13 +704,20 @@ window.addEventListener('DOMContentLoaded', () => {
       // Dev HUD labels
       this.updateDevHUDs();
   this.updateLinesWidget();
+  this.updateChangeLinesButton();
       // Update username label to follow user-controlled player
       if (this.userNameLabel && this.teamA?.players?.length) {
         const aOnIce = this.teamA.players.filter(pp=>pp.onIce);
         const p = aOnIce[this.userControlledIndex % Math.max(1,aOnIce.length)];
         if (p?.container) {
+          const shortName = (p.name || '').split(' ').slice(-1)[0] || p.name || 'Player';
+          const role = p.role || (p.isDefense?'D':'F');
+          const label = currentUsername ? `${currentUsername} · ${role} ${shortName}` : `${role} ${shortName}`;
+          this.userNameLabel.setText(label);
           this.userNameLabel.setPosition(p.container.x, p.container.y - 28);
-          this.userNameLabel.setVisible(!!currentUsername);
+          this.userNameLabel.setVisible(true);
+        } else {
+          this.userNameLabel.setVisible(false);
         }
       }
 
@@ -720,6 +737,17 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!this.isGameActive && !this.isPaused && this.gameTimer <= 0) {
         showSummaryScreen(this, this.teamA, this.teamB);
       }
+    }
+
+    updateChangeLinesButton() {
+      if (!this.changeLinesBtn) return;
+      const manual = (window.BH_SETTINGS?.lineChangesMode||'auto') === 'manual';
+      this.changeLinesBtn.setVisible(manual);
+      if (!manual) return;
+      const ctx = this.getTacticalContext(this.teamA);
+      const safe = !(ctx.possession==='us' && ctx.zone==='offensive');
+      this.changeLinesBtn.setAlpha(safe ? 1.0 : 0.5);
+      this.changeLinesBtn.setText(safe ? 'Change Lines' : 'Change Lines (wait)');
     }
 
     updateLinesWidget() {
