@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bad Hockey - The Ultimate Hockey Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Arial', sans-serif;
+      background: linear-gradient(135deg, #1a1a1a 0%, #300 100%);
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 40px 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border-bottom: 3px solid #ff0000;
+    }
+
+    h1 {
+      font-size: 4rem;
+      color: #ff0000;
+      text-shadow: 0 0 20px #ff0000, 2px 2px 4px #000;
+      margin-bottom: 20px;
+      animation: glow 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes glow {
+      from {
+        text-shadow: 0 0 20px #ff0000, 2px 2px 4px #000;
+      }
+      to {
+        text-shadow: 0 0 30px #ff0000, 0 0 40px #ff0000, 2px 2px 4px #000;
+      }
+    }
+
+    .subtitle {
+      font-size: 1.5rem;
+      color: #ccc;
+      margin-bottom: 10px;
+    }
+
+    .warning {
+      background: #900;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 20px auto;
+      max-width: 800px;
+      border: 2px solid #f00;
+    }
+
+    .flags {
+      margin: 30px 0;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .flag {
+      width: 80px;
+      height: 60px;
+      border: 3px solid #700;
+      border-radius: 8px;
+      box-shadow: 0 0 15px 3px #f00;
+      transition: transform 0.3s, box-shadow 0.3s;
+      cursor: pointer;
+    }
+
+    .flag:hover {
+      transform: scale(1.2) rotate(-5deg);
+      box-shadow: 0 0 25px 5px #f00;
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin: 40px 0;
+    }
+
+    .feature-card {
+      background: rgba(0, 0, 0, 0.6);
+      border: 2px solid #900;
+      border-radius: 10px;
+      padding: 25px;
+      transition: transform 0.3s, border-color 0.3s;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-5px);
+      border-color: #f00;
+    }
+
+    .feature-card h3 {
+      color: #ff0000;
+      margin-bottom: 15px;
+      font-size: 1.3rem;
+    }
+
+    .feature-card p {
+      color: #ccc;
+      line-height: 1.6;
+    }
+
+    .cta-section {
+      text-align: center;
+      margin: 50px 0;
+      padding: 40px;
+      background: rgba(0, 0, 0, 0.7);
+      border-radius: 15px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 20px 50px;
+      font-size: 1.5rem;
+      font-weight: bold;
+      background: linear-gradient(135deg, #d00 0%, #900 100%);
+      color: #fff;
+      border: 3px solid #f00;
+      border-radius: 10px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+      margin: 10px;
+    }
+
+    .btn:hover {
+      background: linear-gradient(135deg, #f00 0%, #a00 100%);
+      box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+      transform: scale(1.05);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #555 0%, #333 100%);
+      border-color: #888;
+      box-shadow: 0 0 20px rgba(136, 136, 136, 0.3);
+    }
+
+    .btn-secondary:hover {
+      background: linear-gradient(135deg, #666 0%, #444 100%);
+      box-shadow: 0 0 30px rgba(136, 136, 136, 0.5);
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px;
+      background: rgba(0, 0, 0, 0.8);
+      margin-top: 50px;
+      border-top: 3px solid #900;
+    }
+
+    footer p {
+      color: #999;
+      margin: 10px 0;
+    }
+
+    .emoji {
+      font-size: 1.5em;
+    }
+
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 2.5rem;
+      }
+
+      .subtitle {
+        font-size: 1.2rem;
+      }
+
+      .features {
+        grid-template-columns: 1fr;
+      }
+
+      .btn {
+        padding: 15px 30px;
+        font-size: 1.2rem;
+      }
+    }
+
+    .hockey-rink {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.05;
+      z-index: -1;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="hockey-rink">
+    <svg width="100%" height="100%" viewBox="0 0 1200 700">
+      <rect x="50" y="100" width="1100" height="500" fill="none" stroke="#fff" stroke-width="4" rx="50"/>
+      <line x1="600" y1="100" x2="600" y2="600" stroke="#f00" stroke-width="2"/>
+      <line x1="350" y1="100" x2="350" y2="600" stroke="#00f" stroke-width="2"/>
+      <line x1="850" y1="100" x2="850" y2="600" stroke="#00f" stroke-width="2"/>
+      <circle cx="600" cy="350" r="80" fill="none" stroke="#f00" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <header>
+    <h1><span class="emoji">🏒</span> BAD HOCKEY <span class="emoji">🏒</span></h1>
+    <p class="subtitle">The Ultimate 4 Nations Hockey Showdown</p>
+    <div class="flags">
+      <img class="flag" src="https://flagcdn.com/ca.svg" alt="Canada">
+      <img class="flag" src="https://flagcdn.com/fi.svg" alt="Finland">
+      <img class="flag" src="https://flagcdn.com/se.svg" alt="Sweden">
+      <img class="flag" src="https://flagcdn.com/us.svg" alt="USA">
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="warning">
+      <p><strong>⚠️ Development Status:</strong> This game is currently in active development! Expect bugs, quirky AI, and players who occasionally skate into the boards. We're polishing it to perfection for the 4 Nations Tournament!</p>
+    </div>
+
+    <div class="features">
+      <div class="feature-card">
+        <h3>🎮 Multiplayer Ready</h3>
+        <p>Control your favorite team and compete against AI or challenge your friends! Take full control of one team while the AI handles the other, or watch AI vs AI action unfold.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>🌟 Real Player Stats</h3>
+        <p>Each player has unique attributes - speed, passing, and shooting skills based on real hockey stars. Choose between Canada, Finland, Sweden, and USA!</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>🎯 Dynamic Gameplay</h3>
+        <p>Experience realistic hockey action with intelligent AI, strategic positioning, passing plays, and exciting goal-scoring moments. Every game is different!</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>📱 Mobile Friendly</h3>
+        <p>Play anywhere! The game works on desktop, tablet, and mobile devices with touch controls and responsive design.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>🔔 Live Updates</h3>
+        <p>Get real-time notifications for game events including goals, period changes, and final scores through webhook integration.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>🎨 Polished Experience</h3>
+        <p>Enjoy smooth animations, visual feedback, and an immersive red-and-black devilish theme that brings the ice to life!</p>
+      </div>
+    </div>
+
+    <div class="cta-section">
+      <h2 style="margin-bottom: 30px; color: #ff0000;">Ready to Hit the Ice?</h2>
+      <a href="game-v1.0.html" class="btn">Play AI vs AI</a>
+      <a href="game-multiplayer.html" class="btn">Play Multiplayer</a>
+      <br>
+      <a href="#about" class="btn btn-secondary">Learn More</a>
+    </div>
+
+    <div id="about" class="cta-section">
+      <h2 style="margin-bottom: 20px; color: #ff0000;">About Bad Hockey</h2>
+      <p style="margin-bottom: 15px; color: #ccc; line-height: 1.8;">
+        Welcome to <strong>Bad Hockey</strong>, a passion project that's bringing the excitement of international hockey to your browser! This is my first visual game, and while it's rough around the edges (hence the name), it's being built with love for the sport and the fans.
+      </p>
+      <p style="margin-bottom: 15px; color: #ccc; line-height: 1.8;">
+        Our goal is to have a polished, playable version ready for the <strong>4 Nations Tournament</strong>. We're adding features, fixing bugs, and making the gameplay as smooth as a fresh sheet of ice.
+      </p>
+      <p style="color: #ccc; line-height: 1.8;">
+        Whether you're a hockey fanatic or just love a good game, we hope you enjoy Bad Hockey. Your feedback and support mean the world! <span class="emoji">🏒🥅</span>
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <p><strong>Bad Hockey</strong> - A 4 Nations Hockey Game</p>
+    <p>Built with passion for hockey fans everywhere</p>
+    <p>&copy; 2025 - Let's make this game a slap shot success! <span class="emoji">🏒</span></p>
+  </footer>
+</body>
+</html>
