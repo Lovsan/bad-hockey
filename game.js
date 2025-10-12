@@ -715,10 +715,11 @@ window.addEventListener('DOMContentLoaded', () => {
       // Smoother player movement: add friction and velocity clamping
       this.teamA.players.concat(this.teamB.players).forEach(p => {
         if (p.container && p.container.body) {
-          p.container.body.velocity.x *= 0.98;
-          p.container.body.velocity.y *= 0.98;
+          // light friction
+          p.container.body.velocity.x *= 0.985;
+          p.container.body.velocity.y *= 0.985;
           // Clamp max speed
-          const maxSpeed = 320;
+          const maxSpeed = 300;
           if (Math.abs(p.container.body.velocity.x) > maxSpeed) {
             p.container.body.velocity.x = Math.sign(p.container.body.velocity.x) * maxSpeed;
           }
@@ -729,16 +730,16 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       // Smoother puck physics: add friction, velocity clamp, and bounce
       if (!this.hasPuck) {
-        this.puck.body.velocity.x *= 0.992;
-        this.puck.body.velocity.y *= 0.992;
+        this.puck.body.velocity.x *= 0.9935;
+        this.puck.body.velocity.y *= 0.9935;
         if (Math.abs(this.puck.body.velocity.x) > 400) {
           this.puck.body.velocity.x = Math.sign(this.puck.body.velocity.x) * 400;
         }
         if (Math.abs(this.puck.body.velocity.y) > 400) {
           this.puck.body.velocity.y = Math.sign(this.puck.body.velocity.y) * 400;
         }
-        // Add slight random bounce for realism
-        if (Math.abs(this.puck.body.velocity.x) > 2 || Math.abs(this.puck.body.velocity.y) > 2) {
+        // Add slight random irregularity for realism (rare)
+        if ((Math.abs(this.puck.body.velocity.x) > 120 || Math.abs(this.puck.body.velocity.y) > 120) && Phaser.Math.Between(0,5)===0) {
           this.puck.body.velocity.x += Phaser.Math.Between(-1,1);
           this.puck.body.velocity.y += Phaser.Math.Between(-1,1);
         }
@@ -1475,13 +1476,18 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     movePlayerTowards(player, tx, ty, spd) {
-      let angle = Phaser.Math.Angle.Between(player.container.x, player.container.y, tx, ty);
-      player.container.body.setVelocity(
-        Math.cos(angle)*spd,
-        Math.sin(angle)*spd
+      const body = player.container.body;
+      const angle = Phaser.Math.Angle.Between(player.container.x, player.container.y, tx, ty);
+      const vx = Math.cos(angle) * spd;
+      const vy = Math.sin(angle) * spd;
+      // Smooth velocity interpolation to reduce jitter
+      const lerp = 0.25;
+      body.setVelocity(
+        body.velocity.x + (vx - body.velocity.x) * lerp,
+        body.velocity.y + (vy - body.velocity.y) * lerp
       );
       if (player.container.playerSprite) {
-        player.container.playerSprite.rotation = angle + Phaser.Math.Between(-0.1, 0.1);
+        player.container.playerSprite.rotation = angle + Phaser.Math.Between(-0.06, 0.06);
       }
     }
 
