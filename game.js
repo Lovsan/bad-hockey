@@ -539,6 +539,9 @@ window.addEventListener('DOMContentLoaded', () => {
       this.createPuck();
       // Create UI (score text, timer)
       this.createUI();
+  // FPS counter (Dev Mode only)
+  this.fpsText = this.add.text(1160, 18, '', { fontSize: '12px', color: '#fff', backgroundColor:'#000', padding:{x:6,y:3} }).setOrigin(1,0);
+  this.fpsText.setDepth(220);
   // Username + controlled player label above controlled player
   this.userNameLabel = this.add.text(0, 0, currentUsername ? currentUsername : '', { fontSize: '14px', color: '#fffa', stroke: '#000', strokeThickness: 3, backgroundColor: '#0008', padding: {x:6,y:3} }).setOrigin(0.5, 1.2);
       this.updateScoreboard();
@@ -709,6 +712,15 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       this.doGameStep();
       this.frameCounter++;
+      // Update FPS counter
+      if (this.fpsText) {
+        const show = !!window.BH_SETTINGS?.devMode;
+        this.fpsText.setVisible(show);
+        if (show) {
+          const fps = Math.round(this.game.loop.actualFps || 0);
+          this.fpsText.setText(`${fps} FPS`);
+        }
+      }
     }
 
     doGameStep() {
@@ -1897,16 +1909,18 @@ window.addEventListener('DOMContentLoaded', () => {
         t.on('pointerdown', onClick);
         return t;
       };
-      const resumeBtn = makeBtn(-100, 'Resume', () => this.togglePauseMenu(false));
+      const resumeBtn = makeBtn(-120, 'Resume', () => this.togglePauseMenu(false));
       const passLanesBtn = makeBtn(-50, '', () => { const s=window.BH_SETTINGS||{}; s.showPassDebug=!s.showPassDebug; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
       const shotConeBtn = makeBtn(-10, '', () => { const s=window.BH_SETTINGS||{}; s.showShotCone=!s.showShotCone; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
       const smartPassBtn = makeBtn(30, '', () => { const s=window.BH_SETTINGS||{}; s.smartPassing=!s.smartPassing; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
       const breakoutBtn = makeBtn(70, '', () => { const s=window.BH_SETTINGS||{}; s.breakoutPlays=!s.breakoutPlays; this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
       const linesModeBtn = makeBtn(110, '', () => { const s=window.BH_SETTINGS||{}; s.lineChangesMode = (s.lineChangesMode==='manual'?'auto':'manual'); this.updatePauseMenuLabels(); try{localStorage.setItem('bh_settings', JSON.stringify(s));}catch(e){} });
-      cont.add([bg, title, resumeBtn, passLanesBtn, shotConeBtn, smartPassBtn, breakoutBtn, linesModeBtn]);
+      const restartBtn = makeBtn(150, 'Restart Match', () => { this.togglePauseMenu(false); this.scene.restart(); });
+      const muteBtn = makeBtn(190, '', () => { const muted = !this.sound.mute; this.sound.mute = muted; if (this.fpsText) { /* no-op */ } this.updatePauseMenuLabels(); });
+      cont.add([bg, title, resumeBtn, passLanesBtn, shotConeBtn, smartPassBtn, breakoutBtn, linesModeBtn, restartBtn, muteBtn]);
       cont.setDepth(300);
       cont.setVisible(false);
-      this.pauseMenu = { cont, passLanesBtn, shotConeBtn, smartPassBtn, breakoutBtn, linesModeBtn };
+      this.pauseMenu = { cont, passLanesBtn, shotConeBtn, smartPassBtn, breakoutBtn, linesModeBtn, muteBtn };
       this.updatePauseMenuLabels();
     }
 
@@ -1918,6 +1932,7 @@ window.addEventListener('DOMContentLoaded', () => {
       this.pauseMenu.smartPassBtn.setText(`Smart Passing: ${s.smartPassing? 'On':'Off'}`);
       this.pauseMenu.breakoutBtn.setText(`Breakout Plays: ${s.breakoutPlays? 'On':'Off'}`);
       this.pauseMenu.linesModeBtn.setText(`Line Changes: ${s.lineChangesMode==='manual'?'Manual':'Auto'}`);
+      if (this.pauseMenu.muteBtn) this.pauseMenu.muteBtn.setText(`Audio: ${this.sound.mute ? 'Muted' : 'On'}`);
     }
 
     togglePauseMenu(force) {

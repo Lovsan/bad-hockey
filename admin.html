@@ -17,6 +17,12 @@
       <button type="submit">Save</button>
     </form>
     <div id="webhookStatus" style="margin-top:10px;"></div>
+    <hr style="margin:16px 0; border-color:#900;">
+    <h3>Test Webhook</h3>
+    <label>Message</label><br>
+    <input type="text" id="testMessage" placeholder="Hello from Bad Hockey!" style="width:100%"/><br><br>
+    <button id="testWebhookBtn" type="button">Send Test</button>
+    <div id="testResult" style="margin-top:8px; opacity:0.9;"></div>
   </div>
   <script>
     fetch('/api/webhook-config').then(r=>r.json()).then(cfg => {
@@ -34,6 +40,20 @@
         })
       }).then(r=>r.json()).then(res => {
         document.getElementById('webhookStatus').textContent = res.message;
+      });
+    };
+    document.getElementById('testWebhookBtn').onclick = function() {
+      const msg = document.getElementById('testMessage').value || 'Test webhook from Bad Hockey';
+      fetch('/api/webhook-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      }).then(r => r.json()).then(res => {
+        const out = document.getElementById('testResult');
+        if (res.ok) out.textContent = 'Sent: ' + res.sent;
+        else out.textContent = 'Error: ' + res.error;
+      }).catch(err => {
+        document.getElementById('testResult').textContent = 'Error: ' + err.message;
       });
     };
   </script>

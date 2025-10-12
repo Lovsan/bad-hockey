@@ -124,3 +124,14 @@ app.post('/api/login', express.json(), (req, res) => {
 app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
+
+// Webhook test endpoint
+app.post('/api/webhook-test', express.json(), async (req, res) => {
+  try {
+    const message = String(req.body?.message || 'Test webhook from Bad Hockey').slice(0, 1800);
+    await axios.post(webhookConfig.url, { content: message });
+    res.json({ ok: true, sent: message });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
