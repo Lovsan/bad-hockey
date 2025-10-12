@@ -4,207 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bad Hockey - The Ultimate Hockey Game</title>
+  <link rel="stylesheet" href="style.css">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: 'Arial', sans-serif;
-      background: linear-gradient(135deg, #1a1a1a 0%, #300 100%);
-      color: #fff;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-
-    header {
-      text-align: center;
-      padding: 40px 20px;
-      background: rgba(0, 0, 0, 0.5);
-      border-bottom: 3px solid #ff0000;
-    }
-
-    h1 {
-      font-size: 4rem;
-      color: #ff0000;
-      text-shadow: 0 0 20px #ff0000, 2px 2px 4px #000;
-      margin-bottom: 20px;
-      animation: glow 2s ease-in-out infinite alternate;
-    }
-
-    @keyframes glow {
-      from {
-        text-shadow: 0 0 20px #ff0000, 2px 2px 4px #000;
-      }
-      to {
-        text-shadow: 0 0 30px #ff0000, 0 0 40px #ff0000, 2px 2px 4px #000;
-      }
-    }
-
-    .subtitle {
-      font-size: 1.5rem;
-      color: #ccc;
-      margin-bottom: 10px;
-    }
-
-    .warning {
-      background: #900;
-      padding: 15px;
-      border-radius: 5px;
-      margin: 20px auto;
-      max-width: 800px;
-      border: 2px solid #f00;
-    }
-
-    .flags {
-      margin: 30px 0;
-      display: flex;
-      justify-content: center;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-
-    .flag {
-      width: 80px;
-      height: 60px;
-      border: 3px solid #700;
-      border-radius: 8px;
-      box-shadow: 0 0 15px 3px #f00;
-      transition: transform 0.3s, box-shadow 0.3s;
-      cursor: pointer;
-    }
-
-    .flag:hover {
-      transform: scale(1.2) rotate(-5deg);
-      box-shadow: 0 0 25px 5px #f00;
-    }
-
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 20px;
-      margin: 40px 0;
-    }
-
-    .feature-card {
-      background: rgba(0, 0, 0, 0.6);
-      border: 2px solid #900;
-      border-radius: 10px;
-      padding: 25px;
-      transition: transform 0.3s, border-color 0.3s;
-    }
-
-    .feature-card:hover {
-      transform: translateY(-5px);
-      border-color: #f00;
-    }
-
-    .feature-card h3 {
-      color: #ff0000;
-      margin-bottom: 15px;
-      font-size: 1.3rem;
-    }
-
-    .feature-card p {
-      color: #ccc;
-      line-height: 1.6;
-    }
-
-    .cta-section {
-      text-align: center;
-      margin: 50px 0;
-      padding: 40px;
-      background: rgba(0, 0, 0, 0.7);
-      border-radius: 15px;
-    }
-
-    .btn {
-      display: inline-block;
-      padding: 20px 50px;
-      font-size: 1.5rem;
-      font-weight: bold;
-      background: linear-gradient(135deg, #d00 0%, #900 100%);
-      color: #fff;
-      border: 3px solid #f00;
-      border-radius: 10px;
-      text-decoration: none;
-      cursor: pointer;
-      transition: all 0.3s;
-      box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
-      margin: 10px;
-    }
-
-    .btn:hover {
-      background: linear-gradient(135deg, #f00 0%, #a00 100%);
-      box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
-      transform: scale(1.05);
-    }
-
-    .btn-secondary {
-      background: linear-gradient(135deg, #555 0%, #333 100%);
-      border-color: #888;
-      box-shadow: 0 0 20px rgba(136, 136, 136, 0.3);
-    }
-
-    .btn-secondary:hover {
-      background: linear-gradient(135deg, #666 0%, #444 100%);
-      box-shadow: 0 0 30px rgba(136, 136, 136, 0.5);
-    }
-
-    footer {
-      text-align: center;
-      padding: 30px;
-      background: rgba(0, 0, 0, 0.8);
-      margin-top: 50px;
-      border-top: 3px solid #900;
-    }
-
-    footer p {
-      color: #999;
-      margin: 10px 0;
-    }
-
-    .emoji {
-      font-size: 1.5em;
-    }
-
-    @media (max-width: 768px) {
-      h1 {
-        font-size: 2.5rem;
-      }
-
-      .subtitle {
-        font-size: 1.2rem;
-      }
-
-      .features {
-        grid-template-columns: 1fr;
-      }
-
-      .btn {
-        padding: 15px 30px;
-        font-size: 1.2rem;
-      }
-    }
-
-    .hockey-rink {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0.05;
-      z-index: -1;
-      pointer-events: none;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Arial', sans-serif; background: linear-gradient(135deg, #1a1a1a 0%, #300 100%); color: #fff; min-height: 100vh; overflow-x: hidden; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    header { text-align: center; padding: 40px 20px; background: rgba(0,0,0,0.5); border-bottom: 3px solid #ff0000; }
+    h1 { font-size: 4rem; color: #ff0000; text-shadow: 0 0 20px #ff0000, 2px 2px 4px #000; margin-bottom: 20px; animation: glow 2s ease-in-out infinite alternate; }
+    @keyframes glow { from { text-shadow: 0 0 20px #ff0000, 2px 2px 4px #000; } to { text-shadow: 0 0 30px #ff0000, 0 0 40px #ff0000, 2px 2px 4px #000; } }
+    .subtitle { font-size: 1.5rem; color: #ccc; margin-bottom: 10px; }
+    .flags { margin: 30px 0; display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; }
+    .flag { width: 80px; height: 60px; border: 3px solid #700; border-radius: 8px; box-shadow: 0 0 15px 3px #f00; transition: transform 0.3s, box-shadow 0.3s; cursor: pointer; }
+    .flag:hover { transform: scale(1.2) rotate(-5deg); box-shadow: 0 0 25px 5px #f00; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin: 40px 0; }
+    .feature-card { background: rgba(0,0,0,0.6); border: 2px solid #900; border-radius: 10px; padding: 25px; transition: transform 0.3s, border-color 0.3s; }
+    .feature-card:hover { transform: translateY(-5px); border-color: #f00; }
+    .feature-card h3 { color: #ff0000; margin-bottom: 15px; font-size: 1.3rem; }
+    .feature-card p { color: #ccc; line-height: 1.6; }
+    .cta-section { text-align: center; margin: 50px 0; padding: 40px; background: rgba(0,0,0,0.7); border-radius: 15px; }
+    .btn { display: inline-block; padding: 20px 50px; font-size: 1.5rem; font-weight: bold; background: linear-gradient(135deg, #d00 0%, #900 100%); color: #fff; border: 3px solid #f00; border-radius: 10px; text-decoration: none; cursor: pointer; transition: all 0.3s; box-shadow: 0 0 20px rgba(255,0,0,0.5); margin: 10px; }
+    .btn:hover { background: linear-gradient(135deg, #f00 0%, #a00 100%); box-shadow: 0 0 30px rgba(255,0,0,0.8); transform: scale(1.05); }
+    .btn-secondary { background: linear-gradient(135deg, #555 0%, #333 100%); border-color: #888; box-shadow: 0 0 20px rgba(136,136,136,0.3); }
+    .btn-secondary:hover { background: linear-gradient(135deg, #666 0%, #444 100%); box-shadow: 0 0 30px rgba(136,136,136,0.5); }
+    footer { text-align: center; padding: 30px; background: rgba(0,0,0,0.8); margin-top: 50px; border-top: 3px solid #900; }
+    footer p { color: #999; margin: 10px 0; }
+    .emoji { font-size: 1.5em; }
+    @media (max-width: 768px) { h1 { font-size: 2.5rem; } .subtitle { font-size: 1.2rem; } .features { grid-template-columns: 1fr; } .btn { padding: 15px 30px; font-size: 1.2rem; } }
+    .hockey-rink { position: fixed; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.05; z-index: -1; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -231,71 +57,136 @@
 
   <div class="container">
     <div class="warning">
-      <p><strong>⚠️ Development Status:</strong> This game is currently in active development! Expect bugs, quirky AI, and players who occasionally skate into the boards. We're polishing it to perfection for the 4 Nations Tournament!</p>
+      <p><strong>⚠️ Development Status:</strong> This game is currently in active development! Expect bugs, quirky AI, and fun improvements every week.</p>
     </div>
 
     <div class="features">
-      <div class="feature-card">
-        <h3>🎮 Multiplayer Ready</h3>
-        <p>Control your favorite team and compete against AI or challenge your friends! Take full control of one team while the AI handles the other, or watch AI vs AI action unfold.</p>
-      </div>
-
-      <div class="feature-card">
-        <h3>🌟 Real Player Stats</h3>
-        <p>Each player has unique attributes - speed, passing, and shooting skills based on real hockey stars. Choose between Canada, Finland, Sweden, and USA!</p>
-      </div>
-
-      <div class="feature-card">
-        <h3>🎯 Dynamic Gameplay</h3>
-        <p>Experience realistic hockey action with intelligent AI, strategic positioning, passing plays, and exciting goal-scoring moments. Every game is different!</p>
-      </div>
-
-      <div class="feature-card">
-        <h3>📱 Mobile Friendly</h3>
-        <p>Play anywhere! The game works on desktop, tablet, and mobile devices with touch controls and responsive design.</p>
-      </div>
-
-      <div class="feature-card">
-        <h3>🔔 Live Updates</h3>
-        <p>Get real-time notifications for game events including goals, period changes, and final scores through webhook integration.</p>
-      </div>
-
-      <div class="feature-card">
-        <h3>🎨 Polished Experience</h3>
-        <p>Enjoy smooth animations, visual feedback, and an immersive red-and-black devilish theme that brings the ice to life!</p>
-      </div>
+      <div class="feature-card"><h3>🎮 Multiplayer Ready</h3><p>Control your favorite team and compete against AI or challenge your friends!</p></div>
+      <div class="feature-card"><h3>🌟 Real Player Stats</h3><p>Players with unique attributes: speed, passing, and shooting.</p></div>
+      <div class="feature-card"><h3>🎯 Dynamic Gameplay</h3><p>Role-based AI, zone tactics, passing plays, and more.</p></div>
+      <div class="feature-card"><h3>📱 Mobile Friendly</h3><p>Touch controls and responsive UI for phones and tablets.</p></div>
+      <div class="feature-card"><h3>🔔 Live Updates</h3><p>Webhook integration for game events and chat.</p></div>
+      <div class="feature-card"><h3>🎨 Polished Experience</h3><p>Effects, sounds, and celebrations to keep it exciting.</p></div>
     </div>
 
     <div class="cta-section">
-      <h2 style="margin-bottom: 30px; color: #ff0000;">Ready to Hit the Ice?</h2>
-      <a href="game-v1.0.html" class="btn">Play AI vs AI</a>
-      <a href="game-multiplayer.html" class="btn">Play Multiplayer</a>
-      <br>
+      <div id="userBar" style="display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-bottom:12px;">
+        <span id="currentUser" style="opacity:0.9;"></span>
+        <button id="loginBtn" class="btn btn-secondary" style="padding:8px 16px; font-size:1rem;">Login</button>
+        <button id="logoutBtn" class="btn btn-secondary" style="padding:8px 16px; font-size:1rem; display:none;">Logout</button>
+      </div>
+      <h2 style="margin-bottom: 20px; color: #ff0000;">Ready to Hit the Ice?</h2>
+      <button class="btn" id="startGameBtn">Start Game</button>
       <a href="#about" class="btn btn-secondary">Learn More</a>
+    </div>
+
+    <div id="play" class="cta-section" style="background: rgba(0,0,0,0.6);">
+      <h2 style="margin-bottom: 12px; color:#ff0000;">Setup</h2>
+      <div id="settingsPanel" style="text-align:left; margin:10px auto 20px; max-width:900px; background:#1a1a1a; border:1px solid #900; border-radius:8px; padding:16px;">
+        <h3 style="margin:0 0 10px; color:#ff6666;">Game Settings</h3>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+          <label>Shot Accuracy <span id="shotAccuracyVal">70</span>
+            <input id="shotAccuracy" type="range" min="0" max="100" value="70" />
+          </label>
+          <small style="opacity:0.85;">Higher = tighter shot spread. 0 is very inaccurate, 100 is very precise.</small>
+          <label>Shot Power (%) <span id="shotPowerVal">100</span>
+            <input id="shotPower" type="range" min="50" max="150" value="100" />
+          </label>
+          <small style="opacity:0.85;">Multiplies puck speed on shots. 50% is soft, 150% is a rocket.</small>
+          <label>Pass Lane Tolerance <span id="passLaneVal">32</span>
+            <input id="passLaneTol" type="range" min="10" max="80" value="32" />
+          </label>
+          <small style="opacity:0.85;">How close a defender can be to the pass line to block it (in pixels).</small>
+          <label>AI Pass Frequency (%) <span id="aiPassVal">100</span>
+            <input id="aiPassFreq" type="range" min="50" max="200" value="100" />
+          </label>
+          <small style="opacity:0.85;">Higher = AI will attempt passes more often.</small>
+          <label>Goalie Save Difficulty (%) <span id="goalieDiffVal">100</span>
+            <input id="goalieDiff" type="range" min="50" max="200" value="100" />
+          </label>
+          <small style="opacity:0.85;">Higher = goalies make more saves (harder to score).</small>
+          <label>Period Length (sec) <span id="periodLenVal">90</span>
+            <input id="periodLen" type="range" min="60" max="300" step="10" value="90" />
+          </label>
+          <small style="opacity:0.85;">Applies next period or on new game start.</small>
+          <label style="display:flex; align-items:center; gap:8px;">
+            <input id="showPassDebug" type="checkbox" /> Show Pass Lanes (debug)
+          </label>
+          <small style="opacity:0.85;">Draws green/red lines from puck carrier to show open/blocked passing lanes.</small>
+        </div>
+        <div style="margin-top:8px; color:#ccc; font-size:0.95rem;">
+          <span>Est. shot spread: <strong><span id="shotSpreadHint">~5.0°</span></strong></span>
+          <span style="margin-left:16px;">Pass block distance: <strong><span id="passLaneHint">32 px</span></strong></span>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button id="resetSettings" class="btn btn-secondary" style="padding:8px 14px; font-size:0.95rem;">Reset Defaults</button>
+          <span style="opacity:0.8;">Changes apply immediately for AI/goalie; period length applies next period or new game.</span>
+          <label style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+            <input id="devMode" type="checkbox" /> Developer Mode
+          </label>
+        </div>
+        <div id="devSettings" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #600;">
+          <h4 style="color:#ff8a8a; margin-bottom:8px;">Developer Tweaks</h4>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+            <label>Pass Range (px) <span id="passRangeVal">300</span>
+              <input id="passRange" type="range" min="150" max="600" step="10" value="300" />
+            </label>
+            <small style="opacity:0.85;">Maximum distance a pass target is considered (higher = longer passes).</small>
+            <label>Assist Window (ms) <span id="assistWindowVal">3000</span>
+              <input id="assistWindow" type="range" min="500" max="6000" step="250" value="3000" />
+            </label>
+            <small style="opacity:0.85;">Time after a pass during which a subsequent goal counts as an assist.</small>
+            <label style="display:flex; align-items:center; gap:8px;">
+              <input id="passLaneDifficultyColors" type="checkbox" /> Pass Lane Difficulty Colors
+            </label>
+            <small style="opacity:0.85;">Color-code pass lines by how close they are to being blocked (red/yellow/green).</small>
+            <label style="display:flex; align-items:center; gap:8px;">
+              <input id="showShotCone" type="checkbox" /> Show Shot Cone
+            </label>
+            <small style="opacity:0.85;">Visualize the current estimated shot spread cone for the puck carrier.</small>
+          </div>
+        </div>
+      </div>
+      <div class="team-selection" id="teamSelection"></div>
+      <button class="start-game-btn" id="startMatchBtn" style="margin-top:10px;">Start Match</button>
+      <div id="eventLog"></div>
+      <div id="gameCanvas"></div>
+      <div id="chatContainer">
+        <div id="chatMessages"></div>
+        <input id="chatInput" type="text" placeholder="Type a message..." />
+        <button id="sendChatBtn">Send</button>
+      </div>
+      <div id="postGameStats" style="display:none; position:absolute; top:60px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:24px; border-radius:12px; z-index:1000;"></div>
     </div>
 
     <div id="about" class="cta-section">
       <h2 style="margin-bottom: 20px; color: #ff0000;">About Bad Hockey</h2>
-      <p style="margin-bottom: 15px; color: #ccc; line-height: 1.8;">
-        Welcome to <strong>Bad Hockey</strong>, a passion project that's bringing the excitement of international hockey to your browser! This is my first visual game, and while it's rough around the edges (hence the name), it's being built with love for the sport and the fans.
-      </p>
-      <p style="margin-bottom: 15px; color: #ccc; line-height: 1.8;">
-        Our goal is to have a polished, playable version ready for the <strong>4 Nations Tournament</strong>. We're adding features, fixing bugs, and making the gameplay as smooth as a fresh sheet of ice.
-      </p>
-      <p style="color: #ccc; line-height: 1.8;">
-        Whether you're a hockey fanatic or just love a good game, we hope you enjoy Bad Hockey. Your feedback and support mean the world! <span class="emoji">🏒🥅</span>
-      </p>
+      <p style="margin-bottom: 15px; color: #ccc; line-height: 1.8;">Welcome to Bad Hockey, a passion project bringing international hockey to your browser!</p>
+      <p style="margin-bottom: 15px; color: #ccc; line-height: 1.8;">We’re adding features, fixing bugs, and making the gameplay smoother every week.</p>
+      <p style="color: #ccc; line-height: 1.8;">Enjoy the game, and thanks for your support! <span class="emoji">🏒🥅</span></p>
     </div>
   </div>
 
   <footer>
     <p><strong>Bad Hockey</strong> - A 4 Nations Hockey Game</p>
     <p>Built with passion for hockey fans everywhere</p>
-    <p>&copy; 2025 - Let's make this game a slap shot success! <span class="emoji">🏒</span></p>
+    <p>&copy; 2025</p>
   </footer>
-  <title>Bad Hockey Multiplayer</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="style.css">
+
+  <!-- Login Modal -->
+  <div id="loginModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index:2000; align-items:center; justify-content:center;">
+    <div style="width:90%; max-width:420px; background:#1a1a1a; border:2px solid #900; border-radius:12px; box-shadow:0 0 30px #900; padding:24px;">
+      <h2 style="margin-bottom:12px; color:#ff4d4d;">Welcome</h2>
+      <p style="color:#ccc; margin-bottom:14px;">Choose a display name to use in chat and leaderboards.</p>
+      <label for="usernameInput" style="display:block; color:#ddd; margin-bottom:6px;">Display name</label>
+      <input id="usernameInput" type="text" maxlength="16" placeholder="Your name" style="width:100%; padding:12px; border-radius:8px; border:1px solid #700; background:#111; color:#fff; margin-bottom:14px;"/>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button id="cancelLoginBtn" class="btn btn-secondary" style="padding:10px 16px; font-size:1rem;">Cancel</button>
+        <button id="confirmLoginBtn" class="btn" style="padding:10px 16px; font-size:1rem;">Continue</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script defer src="game.js"></script>
@@ -307,26 +198,96 @@
     if (multiplayer && player !== null) {
       window.setupMultiplayer(multiplayer, parseInt(player));
     }
+    // Smooth scroll to setup on Start Game click (optional UX)
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('startGameBtn');
+      btn?.addEventListener('click', () => {
+        document.getElementById('play')?.scrollIntoView({ behavior: 'smooth' });
+      });
+      const matchBtn = document.getElementById('startMatchBtn');
+      matchBtn?.addEventListener('click', () => {
+        if (window.startPhaserGame) {
+          window.startPhaserGame();
+          document.getElementById('gameCanvas')?.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          // Fallback: trigger the existing Start button if available
+          document.getElementById('startGameBtn')?.click();
+        }
+      });
+      // Settings wiring
+      // Load persisted settings (if available)
+      const stored = (() => { try { return JSON.parse(localStorage.getItem('bh_settings')||'null'); } catch(e){ return null; } })();
+  const defaults = { shotAccuracy:70, shotPowerPct:100, passLaneTol:32, aiPassFreqPct:100, goalieDiffPct:100, periodLen:90, showPassDebug:false, devMode:false, passRange:300, assistWindow:3000, passLaneDifficultyColors:false, showShotCone:false };
+      const settings = window.BH_SETTINGS = Object.assign({}, defaults, stored || {});
+
+      const saveSettings = () => {
+        try { localStorage.setItem('bh_settings', JSON.stringify(settings)); } catch(e) {}
+        // Update inline hints
+        const shotSpreadHint = document.getElementById('shotSpreadHint');
+        const passLaneHint = document.getElementById('passLaneHint');
+        // Approximate spread at baseline skill (70): base ~5°, scaled with accuracy
+        const approxBase = 5; // deg
+        const spread = Math.max(1.5, approxBase * (1.5 - (settings.shotAccuracy/100)));
+        if (shotSpreadHint) shotSpreadHint.textContent = `${spread.toFixed(1)}°`;
+        if (passLaneHint) passLaneHint.textContent = `${settings.passLaneTol} px`;
+      };
+
+      const bind = (id, labelId, key, toNum=(v)=>+v) => {
+        const el = document.getElementById(id);
+        const lab = document.getElementById(labelId);
+        if (!el) return;
+        const sync = () => { settings[key] = toNum(el.type==='checkbox' ? el.checked : el.value); if (lab && el.type!=='checkbox') lab.textContent = el.value; saveSettings(); };
+        el.addEventListener('input', sync);
+        // Initialize control from settings
+        if (el.type === 'checkbox') { el.checked = !!settings[key]; } else { el.value = settings[key]; }
+        sync();
+      };
+      bind('shotAccuracy','shotAccuracyVal','shotAccuracy');
+      bind('shotPower','shotPowerVal','shotPowerPct');
+      bind('passLaneTol','passLaneVal','passLaneTol');
+      bind('aiPassFreq','aiPassVal','aiPassFreqPct');
+      bind('goalieDiff','goalieDiffVal','goalieDiffPct');
+      bind('periodLen','periodLenVal','periodLen');
+      bind('showPassDebug', null, 'showPassDebug', (v)=>!!v);
+  bind('devMode', null, 'devMode', (v)=>!!v);
+  bind('passRange', 'passRangeVal', 'passRange');
+  bind('assistWindow', 'assistWindowVal', 'assistWindow');
+  bind('passLaneDifficultyColors', null, 'passLaneDifficultyColors', (v)=>!!v);
+  bind('showShotCone', null, 'showShotCone', (v)=>!!v);
+  // Toggle dev section visibility
+  const devPanel = document.getElementById('devSettings');
+  const devCb = document.getElementById('devMode');
+  const applyDevVisibility = () => { devPanel.style.display = settings.devMode ? 'block' : 'none'; };
+  devCb?.addEventListener('input', applyDevVisibility);
+  applyDevVisibility();
+      document.getElementById('resetSettings')?.addEventListener('click', () => {
+        Object.assign(settings, defaults);
+        for (const [k,v] of Object.entries({
+          shotAccuracy: 'shotAccuracy',
+          shotPowerPct: 'shotPower',
+          passLaneTol: 'passLaneTol',
+          aiPassFreqPct: 'aiPassFreq',
+          goalieDiffPct: 'goalieDiff',
+          periodLen: 'periodLen',
+          showPassDebug: 'showPassDebug',
+          devMode: 'devMode',
+          passRange: 'passRange',
+          assistWindow: 'assistWindow',
+          passLaneDifficultyColors: 'passLaneDifficultyColors',
+          showShotCone: 'showShotCone'
+        })) {
+          const input = document.getElementById(v);
+          if (input) {
+            if (input.type === 'checkbox') { input.checked = !!defaults[k]; }
+            else { input.value = defaults[k]; }
+            input.dispatchEvent(new Event('input'));
+          }
+        }
+        try { localStorage.removeItem('bh_settings'); } catch(e) {}
+      });
+      // Initial hint refresh
+      saveSettings();
+    });
   </script>
-</head>
-<body>
-  <header>
-    <h1>BAD HOCKEY</h1>
-    <div class="flags">
-      <img src="https://flagcdn.com/ca.svg" alt="Canada">
-      <img src="https://flagcdn.com/fi.svg" alt="Finland">
-      <img src="https://flagcdn.com/se.svg" alt="Sweden">
-      <img src="https://flagcdn.com/us.svg" alt="USA">
-    </div>
-  </header>
-  <div class="team-selection" id="teamSelection"></div>
-  <button class="start-game-btn" id="startGameBtn">Start Game</button>
-  <div id="eventLog"></div>
-  <div id="gameCanvas"></div>
-  <div id="chatContainer">
-    <div id="chatMessages"></div>
-    <input id="chatInput" type="text" placeholder="Type a message..." />
-    <button id="sendChatBtn">Send</button>
-  </div>
 </body>
 </html>

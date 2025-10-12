@@ -6,6 +6,7 @@ let multiplayerCode = null;
 let isMultiplayer = false;
 let playerIndex = 0;
 let multiplayerReady = [false, false];
+let currentUsername = null;
 
 function setupMultiplayer(code, index) {
   socket = io();
@@ -62,16 +63,84 @@ function sendPuckUpdate(x, y) {
 
 window.addEventListener('DOMContentLoaded', () => {
   socket = io();
+  // Username/Login UI
+  const loginModal = document.getElementById('loginModal');
+  const loginBtn = document.getElementById('loginBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const confirmLoginBtn = document.getElementById('confirmLoginBtn');
+  const cancelLoginBtn = document.getElementById('cancelLoginBtn');
+  const usernameInput = document.getElementById('usernameInput');
+  const currentUser = document.getElementById('currentUser');
 
-  // Mobile touch controls
+  function renderUserBar() {
+    if (currentUsername) {
+      currentUser.innerHTML = `<span class="username-chip">👤 ${currentUsername}</span>`;
+      loginBtn.style.display = 'none';
+      logoutBtn.style.display = 'inline-block';
+    } else {
+      currentUser.innerHTML = '';
+      loginBtn.style.display = 'inline-block';
+      logoutBtn.style.display = 'none';
+    }
+  }
+
+  function openLogin() {
+    loginModal.style.display = 'flex';
+    document.body.classList.add('modal-open');
+    usernameInput.value = localStorage.getItem('bh_username') || '';
+    setTimeout(()=>usernameInput.focus(), 50);
+  }
+  function closeLogin() {
+    loginModal.style.display = 'none';
+    document.body.classList.remove('modal-open');
+  }
+  async function doLogin() {
+    const name = (usernameInput.value || '').trim().replace(/\s+/g,' ');
+    if (!name) return;
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: name })
+      });
+      if (!res.ok) throw new Error('Login failed');
+      const data = await res.json();
+      currentUsername = data.username;
+      localStorage.setItem('bh_username', currentUsername);
+      socket.emit('set_username', { username: currentUsername });
+      renderUserBar();
+      closeLogin();
+    } catch (e) {
+      alert('Could not set username. Please try another name.');
+    }
+  }
+  loginBtn?.addEventListener('click', openLogin);
+  cancelLoginBtn?.addEventListener('click', closeLogin);
+  confirmLoginBtn?.addEventListener('click', doLogin);
+  logoutBtn?.addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST' });
+    currentUsername = null;
+    localStorage.removeItem('bh_username');
+    renderUserBar();
+  });
+  // Auto-login from localStorage if present
+  const saved = localStorage.getItem('bh_username');
+  if (saved) {
+    currentUsername = saved;
+    socket.emit('set_username', { username: currentUsername });
+  }
+  renderUserBar();
+
+  // Mobile touch controls for player movement and shooting
   if ('ontouchstart' in window) {
     const gameCanvas = document.getElementById('gameCanvas');
     if (gameCanvas) {
       let touchStartX = 0, touchStartY = 0;
+      let lastMove = 0;
       gameCanvas.addEventListener('touchstart', e => {
         if (e.touches.length === 1) {
           touchStartX = e.touches[0].clientX;
           touchStartY = e.touches[0].clientY;
+          lastMove = Date.now();
         }
       });
       gameCanvas.addEventListener('touchmove', e => {
@@ -79,18 +148,27 @@ window.addEventListener('DOMContentLoaded', () => {
           const dx = e.touches[0].clientX - touchStartX;
           const dy = e.touches[0].clientY - touchStartY;
           if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-            // Move controlled player
             let controlled = teamA.players[userControlledIndex];
             let speed = controlled.speed || 200;
             let mag = Math.sqrt(dx*dx + dy*dy);
             controlled.container.body.setVelocity((dx/mag)*speed, (dy/mag)*speed);
             sendPlayerMove(controlled.container.x, controlled.container.y);
+            lastMove = Date.now();
           }
         }
       });
       gameCanvas.addEventListener('touchend', e => {
         let controlled = teamA.players[userControlledIndex];
         controlled.container.body.setVelocity(0,0);
+        // If quick tap, treat as shoot
+        if (Date.now() - lastMove < 200) {
+          if (window.phaserGame && window.phaserGame.scene && window.phaserGame.scene.scenes) {
+            let scene = window.phaserGame.scene.scenes[0];
+            if (scene && scene.hasPuck && scene.isGameActive && !scene.isPaused) {
+              scene.attemptShot(scene.hasPuck);
+            }
+          }
+        }
       });
     }
   }
@@ -108,6 +186,13 @@ window.addEventListener('DOMContentLoaded', () => {
   socket.on('chat', msg => {
     const div = document.createElement('div');
     div.textContent = msg;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  });
+  socket.on('system', payload => {
+    const div = document.createElement('div');
+    div.style.opacity = '0.8';
+    div.textContent = payload.message;
     chatMessages.appendChild(div);
     chatMessages.scrollTop = chatMessages.scrollHeight;
   });
@@ -260,6 +345,8 @@ window.addEventListener('DOMContentLoaded', () => {
       scene: MyHockeyScene
     });
   }
+  // Expose to window for Start Match button
+  window.startPhaserGame = startPhaserGame;
 
   // Helper to build a "team" object from ALL_TEAMS data
   function buildTeam(teamKey, isTeamA) {
@@ -278,21 +365,43 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  let sounds = {};
+  let music;
+
+  function preloadSounds(scene) {
+    scene.load.audio('goal', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/goal.mp3');
+    scene.load.audio('shot', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/shot.mp3');
+    scene.load.audio('pass', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/pass.mp3');
+    scene.load.audio('bgmusic', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/bgmusic.mp3');
+  }
+
   class MyHockeyScene extends Phaser.Scene {
     constructor() {
       super({ key: 'MyHockeyScene' });
     }
-
+    preload() {
+      preloadSounds(this);
+      this.load.image('goalParticle', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/goal-particle.png');
+    }
     create() {
+      sounds.goal = this.sound.add('goal');
+      sounds.shot = this.sound.add('shot');
+      sounds.pass = this.sound.add('pass');
+      music = this.sound.add('bgmusic', { loop: true, volume: 0.5 });
+      music.play();
       // Build teams
       const teamASelect = document.getElementById('teamASelect');
       const teamBSelect = document.getElementById('teamBSelect');
       this.teamA = buildTeam(teamASelect.value, true);
       this.teamB = buildTeam(teamBSelect.value, false);
-      this.isGameActive = true;
-      this.isPaused = false;
-      this.hasPuck = null;
-      this.gameTimer = 180; // 3 min
+  this.isGameActive = true;
+  this.isPaused = false;
+  this.hasPuck = null;
+  // Period system (short for demo)
+  this.totalPeriods = 3;
+  this.period = 1;
+  this.periodDurationSec = (window.BH_SETTINGS?.periodLen) || 90;
+  this.gameTimer = this.periodDurationSec;
       this.eventLog = [];
       this.userControlledIndex = 0;
       this.userControlKeys = this.input.keyboard.addKeys({
@@ -309,6 +418,7 @@ window.addEventListener('DOMContentLoaded', () => {
       this.input.keyboard.on('keydown-TAB', (event) => {
         event.preventDefault();
         this.userControlledIndex = (this.userControlledIndex + 1) % this.teamA.players.length;
+        this.updateUserLabel();
       });
       // Puck trail
       this.puckTrail = [];
@@ -322,6 +432,8 @@ window.addEventListener('DOMContentLoaded', () => {
       this.createPuck();
       // Create UI (score text, timer)
       this.createUI();
+  // Username label above controlled player
+  this.userNameLabel = this.add.text(0, 0, currentUsername ? currentUsername : '', { fontSize: '14px', color: '#fffa', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 1.2);
       this.updateScoreboard();
       // Overlap for puck pickup
       [...this.teamA.players, this.teamA.goalie].forEach(p => {
@@ -342,7 +454,7 @@ window.addEventListener('DOMContentLoaded', () => {
           }
         });
       });
-      // Timer event
+      // Timer event (handles periods and intermission)
       this.time.addEvent({
         delay: 1000,
         loop: true,
@@ -351,9 +463,23 @@ window.addEventListener('DOMContentLoaded', () => {
           this.gameTimer--;
           this.updateScoreboard();
           if (this.gameTimer <= 0) {
-            this.isGameActive = false;
-            this.scoreText.setText("Time's up!");
-            logEvent(`Game Over! Final Score: ${this.teamA.name} ${this.teamA.goals} - ${this.teamB.goals} ${this.teamB.name}`);
+            if (this.period < this.totalPeriods) {
+              this.isPaused = true;
+              this.period++;
+              // Apply updated period length from settings between periods
+              this.periodDurationSec = (window.BH_SETTINGS?.periodLen) || this.periodDurationSec;
+              this.gameTimer = this.periodDurationSec;
+              this.showOverlay(`Intermission — Starting P${this.period}...`);
+              this.time.delayedCall(2200, () => {
+                this.hideOverlay();
+                this.startFaceoff('center');
+                this.isPaused = false;
+              });
+            } else {
+              this.isGameActive = false;
+              this.scoreText.setText("Final");
+              logEvent(`Game Over! Final Score: ${this.teamA.name} ${this.teamA.goals} - ${this.teamB.goals} ${this.teamB.name}`);
+            }
           }
         }
       });
@@ -363,35 +489,46 @@ window.addEventListener('DOMContentLoaded', () => {
           this.attemptShot(this.hasPuck);
         }
       });
+      // Opening faceoff
+      this.startFaceoff('center');
     }
 
     update() {
       if (!this.isGameActive || this.isPaused) return;
-      // User control for Team A
-      let controlled = this.teamA.players[this.userControlledIndex];
-      let moveX = 0, moveY = 0, speed = controlled.speed || 200;
-      if (this.userControlKeys.left.isDown || this.userControlKeys.left2.isDown) moveX -= 1;
-      if (this.userControlKeys.right.isDown || this.userControlKeys.right2.isDown) moveX += 1;
-      if (this.userControlKeys.up.isDown || this.userControlKeys.up2.isDown) moveY -= 1;
-      if (this.userControlKeys.down.isDown || this.userControlKeys.down2.isDown) moveY += 1;
-      if (moveX !== 0 || moveY !== 0) {
-        let mag = Math.sqrt(moveX*moveX + moveY*moveY);
-        controlled.container.body.setVelocity((moveX/mag)*speed, (moveY/mag)*speed);
-        if (controlled.container.playerSprite) {
-          controlled.container.playerSprite.rotation = Math.atan2(moveY, moveX);
+      // Smoother player movement: add friction and velocity clamping
+      this.teamA.players.concat(this.teamB.players).forEach(p => {
+        if (p.container && p.container.body) {
+          p.container.body.velocity.x *= 0.98;
+          p.container.body.velocity.y *= 0.98;
+          // Clamp max speed
+          const maxSpeed = 320;
+          if (Math.abs(p.container.body.velocity.x) > maxSpeed) {
+            p.container.body.velocity.x = Math.sign(p.container.body.velocity.x) * maxSpeed;
+          }
+          if (Math.abs(p.container.body.velocity.y) > maxSpeed) {
+            p.container.body.velocity.y = Math.sign(p.container.body.velocity.y) * maxSpeed;
+          }
         }
-        sendPlayerMove(controlled.container.x, controlled.container.y);
-      }
-      // Puck friction if free
+      });
+      // Smoother puck physics: add friction, velocity clamp, and bounce
       if (!this.hasPuck) {
-        this.puck.body.velocity.x *= 0.985;
-        this.puck.body.velocity.y *= 0.985;
-        // Puck rotation based on velocity
+        this.puck.body.velocity.x *= 0.992;
+        this.puck.body.velocity.y *= 0.992;
+        if (Math.abs(this.puck.body.velocity.x) > 400) {
+          this.puck.body.velocity.x = Math.sign(this.puck.body.velocity.x) * 400;
+        }
+        if (Math.abs(this.puck.body.velocity.y) > 400) {
+          this.puck.body.velocity.y = Math.sign(this.puck.body.velocity.y) * 400;
+        }
+        // Add slight random bounce for realism
+        if (Math.abs(this.puck.body.velocity.x) > 2 || Math.abs(this.puck.body.velocity.y) > 2) {
+          this.puck.body.velocity.x += Phaser.Math.Between(-1,1);
+          this.puck.body.velocity.y += Phaser.Math.Between(-1,1);
+        }
         let vel = this.puck.body.velocity;
         let speed = Math.sqrt(vel.x*vel.x + vel.y*vel.y);
-        this.puck.rotation += speed * 0.002;
+        this.puck.rotation += speed * 0.003;
       } else {
-        // stick to carrier
         this.puck.x = this.hasPuck.container.x;
         this.puck.y = this.hasPuck.container.y;
         this.puck.rotation = 0;
@@ -399,14 +536,46 @@ window.addEventListener('DOMContentLoaded', () => {
       // Puck trail logic
       this.puckTrail.push({x: this.puck.x, y: this.puck.y, t: this.time.now});
         if (this.puckTrail.length > this.puckTrailMax) this.puckTrail.shift();
-      // AI (skip controlled player)
-      this.teamA.players.forEach((p, idx) => {
-        if (idx !== this.userControlledIndex) this.decideMovement(p, this.puck.x > 600);
-      });
+      // Team AI for both sides (Team A respects user-controlled index)
+      this.updateTeamAI(this.teamA, this.teamB);
       this.updateTeamAI(this.teamB, this.teamA);
+      // Goalie save attempts when puck is loose and heading to net
+      if (!this.hasPuck) {
+        this.tryGoalieSave(this.teamA);
+        this.tryGoalieSave(this.teamB);
+      }
       this.checkGoals();
       // Render puck trail after all updates
       this.renderPuckTrail();
+      // Optional pass lane debug
+      this.renderPassDebug();
+  // Optional shot cone overlay
+  this.renderShotCone();
+      // Update username label to follow user-controlled player
+      if (this.userNameLabel && this.teamA?.players?.length) {
+        const p = this.teamA.players[this.userControlledIndex];
+        if (p?.container) {
+          this.userNameLabel.setPosition(p.container.x, p.container.y - 28);
+          this.userNameLabel.setVisible(!!currentUsername);
+        }
+      }
+
+      // Possession tracking
+      if (this.hasPuck && this.hasPuck.team) {
+        if (gameStats.possessionTeam !== this.hasPuck.team.name) {
+          if (gameStats.possessionTeam && gameStats.possessionStart) {
+            const elapsed = (this.time.now - gameStats.possessionStart) / 1000;
+            if (gameStats.possessionTeam === this.teamA.name) gameStats.teamA.possession += elapsed;
+            else if (gameStats.possessionTeam === this.teamB.name) gameStats.teamB.possession += elapsed;
+          }
+          gameStats.possessionTeam = this.hasPuck.team.name;
+          gameStats.possessionStart = this.time.now;
+        }
+      }
+
+      if (!this.isGameActive && !this.isPaused && this.gameTimer <= 0) {
+        showSummaryScreen(this, this.teamA, this.teamB);
+      }
     }
 
     // --- MyHockeyScene helpers ---
@@ -433,6 +602,83 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    renderPassDebug() {
+      if (!this.passDebugGfx) {
+        this.passDebugGfx = this.add.graphics();
+        this.passDebugGfx.setDepth(2);
+      }
+      const g = this.passDebugGfx;
+      g.clear();
+      if (!window.BH_SETTINGS?.showPassDebug) return;
+      const carrier = this.hasPuck;
+      if (!carrier || !carrier.team) return;
+      const mates = carrier.team.players.filter(p => p !== carrier && p.container);
+      const tol = (window.BH_SETTINGS?.passLaneTol) || 32;
+      mates.forEach(m => {
+        // Compute min distance of each opponent to the segment to gauge difficulty
+        const oppTeam = carrier.team.isTeamA ? this.teamB : this.teamA;
+        const ax = carrier.container.x, ay = carrier.container.y;
+        const bx = m.container.x, by = m.container.y;
+        let minD = Infinity;
+        for (const opp of oppTeam.players) {
+          const d = this.pointToSegmentDistance(opp.container.x, opp.container.y, ax, ay, bx, by);
+          if (d < minD) minD = d;
+        }
+        const open = minD >= tol;
+        let color = open ? 0x00ff66 : 0xff3366; // default
+        if (window.BH_SETTINGS?.passLaneDifficultyColors) {
+          // red < tol, yellow near tol, green well above
+          if (minD < tol) color = 0xff3366;
+          else if (minD < tol * 1.5) color = 0xffd166; // yellow
+          else color = 0x06d6a0; // green
+        }
+        g.lineStyle(2, color, 0.9);
+        g.beginPath();
+        g.moveTo(ax, ay);
+        g.lineTo(bx, by);
+        g.strokePath();
+        g.fillStyle(color, 0.9);
+        g.fillCircle(bx, by, 4);
+      });
+    }
+
+    renderShotCone() {
+      if (!window.BH_SETTINGS?.showShotCone) return;
+      if (!this.shotConeGfx) {
+        this.shotConeGfx = this.add.graphics();
+        this.shotConeGfx.setDepth(2);
+      }
+      const g = this.shotConeGfx;
+      g.clear();
+      const carrier = this.hasPuck;
+      if (!carrier) return;
+      const goalX = carrier.container.x < 600 ? 1150 : 50;
+      const baseAngle = Phaser.Math.Angle.Between(carrier.container.x, carrier.container.y, goalX, 350);
+      const skill = carrier.shotSkill || 50;
+      const acc = (window.BH_SETTINGS?.shotAccuracy ?? 70);
+      const spreadBaseDeg = 12 - Math.min(10, Math.floor(skill/10));
+      const spreadFactor = 1.5 - (acc/100);
+      const spread = Phaser.Math.DegToRad(Math.max(1.5, spreadBaseDeg * spreadFactor));
+      const r = 160;
+      const a1 = baseAngle - spread;
+      const a2 = baseAngle + spread;
+      const x = carrier.container.x, y = carrier.container.y;
+      g.lineStyle(2, 0x66a3ff, 0.9);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a1)*r, y + Math.sin(a1)*r);
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a2)*r, y + Math.sin(a2)*r);
+      g.strokePath();
+      g.fillStyle(0x66a3ff, 0.15);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a1)*r, y + Math.sin(a1)*r);
+      g.lineTo(x + Math.cos(a2)*r, y + Math.sin(a2)*r);
+      g.closePath();
+      g.fillPath();
+    }
+
     createField() {
       this.physics.world.setBounds(50, 100, 1100, 500);
       let g = this.add.graphics();
@@ -453,23 +699,40 @@ window.addEventListener('DOMContentLoaded', () => {
     createTeamPlayers(team) {
       const baseX = team.isTeamA ? 300 : 900;
       const baseY = 350;
+      let forwards = team.players.filter(p=>!p.isDefense);
+      let defenses = team.players.filter(p=>p.isDefense);
+      // Assign roles deterministically
+      if (forwards.length >= 3) {
+        forwards[0].role = 'LW';
+        forwards[1].role = 'C';
+        forwards[2].role = 'RW';
+      } else {
+        forwards.forEach((p,i)=>{ p.role = ['LW','C','RW'][i] || 'F'; });
+      }
+      if (defenses.length >= 2) {
+        defenses[0].role = 'LD';
+        defenses[1].role = 'RD';
+      } else {
+        defenses.forEach((p,i)=>{ p.role = i===0?'LD':'RD'; });
+      }
       let forwardCount = 0;
       let defenseCount = 0;
       team.players.forEach(p => {
         let x, y;
         if (!p.isDefense) {
-          x = baseX;
-          y = baseY + (forwardCount*40 - 40);
+          x = baseX + (p.role==='C'?0:(p.role==='LW'?-20:20));
+          y = baseY + (p.role==='C'?0:(p.role==='LW'?-60:60));
           forwardCount++;
         } else {
           x = team.isTeamA ? 200 : 1000;
-          y = baseY + (defenseCount*50 - 25);
+          y = baseY + (p.role==='LD'?-40:40);
           defenseCount++;
         }
-        const cont = this.createPlayerContainer(x, y, team.color, p.isDefense ? "D" : "F");
+        const cont = this.createPlayerContainer(x, y, team.color, p.role || (p.isDefense?"D":"F"));
         p.container = cont;
         p.originalPosition = { x, y };
         p.team = team;
+        p.stamina = 100;
       });
       const gx = team.isTeamA ? 100 : 1100;
       const gy = 350;
@@ -525,46 +788,191 @@ window.addEventListener('DOMContentLoaded', () => {
       }).setOrigin(0.5);
     }
 
+    updateUserLabel() {
+      if (!this.userNameLabel) return;
+      this.userNameLabel.setText(currentUsername || '');
+    }
+
     updateScoreboard() {
       this.scoreText.setText(
-        `${this.teamA.name}: ${this.teamA.goals} - TIME: ${this.gameTimer}s - ${this.teamB.name}: ${this.teamB.goals}`
+        `P${this.period}  ${this.teamA.name}: ${this.teamA.goals}  —  ${this.gameTimer}s  —  ${this.teamB.name}: ${this.teamB.goals}`
       );
     }
 
     // --- AI and gameplay helpers ---
     updateTeamAI(myTeam, oppTeam) {
-      const puckX = this.puck.x;
-      const isOffensive = myTeam.isTeamA ? (puckX > 600) : (puckX < 600);
-      myTeam.players.forEach(p => {
+      const context = this.getTacticalContext(myTeam);
+      // Separation to avoid bunching
+      this.applySeparation(myTeam);
+      myTeam.players.forEach((p, idx) => {
         if (!p.container) return;
+        // Do not override user-controlled player on Team A
+        if (myTeam.isTeamA && idx === this.userControlledIndex) return;
         if (this.hasPuck === p) {
-          this.handlePuckCarrier(p);
+          this.puckCarrierBehavior(p, context);
         } else {
-          if (p.isDefense) {
-            let netX = myTeam.isTeamA ? 100 : 1100;
-            let netY = 350;
-            let puckX = this.puck.x, puckY = this.puck.y;
-            let t = 0.7;
-            let targetX = netX + (puckX - netX) * t + Phaser.Math.Between(-30,30);
-            let targetY = netY + (puckY - netY) * t + Phaser.Math.Between(-30,30);
-            this.movePlayerTowards(p, targetX, targetY, p.speed*0.7);
-          } else {
-            let oppNetX = myTeam.isTeamA ? 1150 : 50;
-            let oppNetY = 350;
-            let offsetX = Phaser.Math.Between(-60,60);
-            let offsetY = Phaser.Math.Between(-80,80);
-            let baseX = isOffensive ? oppNetX-120 : p.originalPosition.x;
-            let baseY = isOffensive ? oppNetY+offsetY : p.originalPosition.y;
-            let distToPuck = Phaser.Math.Distance.Between(p.container.x, p.container.y, this.puck.x, this.puck.y);
-            if (distToPuck > 120) {
-              this.movePlayerTowards(p, baseX+offsetX, baseY, p.speed*0.8);
-            } else {
-              this.chasePuck(p, isOffensive);
-            }
-          }
+          const target = this.roleTargetPosition(p, context);
+          this.movePlayerTowards(p, target.x, target.y, (p.speed||200) * this.staminaFactor(p));
         }
       });
       this.defendGoal(myTeam.goalie);
+    }
+
+    staminaFactor(player) {
+      // Simple stamina: declines when moving fast, regens when idle
+      const v = player.container.body.velocity;
+      const spd = Math.hypot(v.x, v.y);
+      if (spd > (player.speed||200)*0.6) player.stamina = Math.max(0, player.stamina - 0.08);
+      else player.stamina = Math.min(100, player.stamina + 0.12);
+      const factor = 0.7 + 0.3 * (player.stamina/100);
+      return factor;
+    }
+
+    getTacticalContext(team) {
+      const hasPuckTeam = this.hasPuck?.team || null;
+      const possession = hasPuckTeam ? (hasPuckTeam === team ? 'us' : 'them') : 'loose';
+      const puckX = this.puck.x, puckY = this.puck.y;
+      const attackingRight = team.isTeamA; // Team A attacks right by default
+      const zone = attackingRight ? (puckX<400?'defensive':(puckX<800?'neutral':'offensive'))
+                                  : (puckX>800?'defensive':(puckX>400?'neutral':'offensive'));
+      const oppNetX = team.isTeamA ? 1150 : 50;
+      const ourNetX = team.isTeamA ? 100 : 1100;
+      const blueOur = team.isTeamA ? 350 : 850;
+      const blueOpp = team.isTeamA ? 850 : 350;
+      return { possession, zone, puckX, puckY, oppNetX, ourNetX, blueOur, blueOpp, attackingRight };
+    }
+
+    roleTargetPosition(player, ctx) {
+      const yTop = 250, yMid = 350, yBot = 450;
+      const pointX = ctx.attackingRight ? ctx.blueOpp + 10 : ctx.blueOpp - 10;
+      const offHashX = ctx.attackingRight ? ctx.oppNetX - 180 : ctx.oppNetX + 180;
+      const neutralX = ctx.attackingRight ? 600 + 40 : 600 - 40;
+      const defX = ctx.attackingRight ? ctx.blueOur - 60 : ctx.blueOur + 60;
+      const jitter = (min,max)=>Phaser.Math.Between(min,max);
+      const role = player.role || (player.isDefense?'D':'F');
+      if (ctx.possession === 'us') {
+        if (ctx.zone === 'offensive') {
+          if (role==='LW') return { x: offHashX + jitter(-20,20), y: yTop + jitter(-20,20) };
+          if (role==='RW') return { x: offHashX + jitter(-20,20), y: yBot + jitter(-20,20) };
+          if (role==='C')  return { x: offHashX + jitter(-40,40), y: yMid + jitter(-30,30) };
+          if (role==='LD') return { x: pointX + jitter(-20,10),   y: yTop + jitter(-20,20) };
+          if (role==='RD') return { x: pointX + jitter(-20,10),   y: yBot + jitter(-20,20) };
+        } else if (ctx.zone === 'neutral') {
+          if (role==='LW') return { x: neutralX + jitter(-40,10), y: yTop };
+          if (role==='RW') return { x: neutralX + jitter(-40,10), y: yBot };
+          if (role==='C')  return { x: neutralX + jitter(-40,10), y: yMid };
+          if (role==='LD') return { x: defX, y: yTop };
+          if (role==='RD') return { x: defX, y: yBot };
+        } else { // defensive
+          if (role==='LD') return { x: defX - 40, y: yTop + 20 };
+          if (role==='RD') return { x: defX - 40, y: yBot - 20 };
+          if (role==='C')  return { x: defX - 10, y: yMid };
+          if (role==='LW') return { x: defX - 20, y: yTop };
+          if (role==='RW') return { x: defX - 20, y: yBot };
+        }
+      } else if (ctx.possession === 'them') {
+        // Backcheck/defensive shape
+        if (ctx.zone === 'offensive') {
+          // Puck in O-zone but they have it => forecheck
+          if (role==='LW' || role==='RW') {
+            return { x: ctx.puckX + (role==='LW'?-40:40), y: ctx.puckY + (role==='LW'?-20:20) };
+          }
+          if (role==='C') return { x: ctx.puckX - (ctx.attackingRight?60:-60), y: yMid };
+          if (role==='LD') return { x: pointX, y: yTop };
+          if (role==='RD') return { x: pointX, y: yBot };
+        } else {
+          // Neutral/defensive: collapse to slot and cover lanes
+          if (role==='LD') return { x: defX - 40, y: yTop + 10 };
+          if (role==='RD') return { x: defX - 40, y: yBot - 10 };
+          if (role==='C')  return { x: defX - 10, y: yMid };
+          if (role==='LW') return { x: defX - 20, y: yTop };
+          if (role==='RW') return { x: defX - 20, y: yBot };
+        }
+      } else { // loose puck
+        // Closest forward pressures, others support lanes
+        const isForward = !player.isDefense;
+        if (isForward) {
+          const d = Phaser.Math.Distance.Between(player.container.x, player.container.y, ctx.puckX, ctx.puckY);
+          if (d < 220) return { x: ctx.puckX, y: ctx.puckY };
+          if (player.role==='LW') return { x: neutralX, y: yTop };
+          if (player.role==='RW') return { x: neutralX, y: yBot };
+          return { x: neutralX, y: yMid };
+        } else {
+          return { x: defX, y: player.role==='LD'?yTop:yBot };
+        }
+      }
+      // Fallback: original position
+      return { x: player.originalPosition.x, y: player.originalPosition.y };
+    }
+
+    applySeparation(team) {
+      const sepDist = 36;
+      for (let i=0;i<team.players.length;i++) {
+        for (let j=i+1;j<team.players.length;j++) {
+          const a = team.players[i], b = team.players[j];
+          const dx = a.container.x - b.container.x;
+          const dy = a.container.y - b.container.y;
+          const d2 = dx*dx + dy*dy;
+          if (d2 > 0 && d2 < sepDist*sepDist) {
+            const d = Math.sqrt(d2);
+            const nx = dx/d, ny = dy/d;
+            a.container.body.velocity.x += nx*20;
+            a.container.body.velocity.y += ny*20;
+            b.container.body.velocity.x -= nx*20;
+            b.container.body.velocity.y -= ny*20;
+          }
+        }
+      }
+    }
+
+    puckCarrierBehavior(player, ctx) {
+      // Choose lane based on role and pressure, drive wide then cut to net
+      const laneY = player.role==='LW' ? 270 : (player.role==='RW' ? 430 : 350);
+      const advanceX = ctx.attackingRight ? Math.max(this.puck.x, ctx.blueOpp + 40) : Math.min(this.puck.x, ctx.blueOpp - 40);
+      const targetX = ctx.attackingRight ? Math.min(ctx.oppNetX - 80, advanceX + 60) : Math.max(ctx.oppNetX + 80, advanceX - 60);
+      const targetY = Phaser.Math.Linear(this.puck.y, laneY, 0.2);
+      this.movePlayerTowards(player, targetX, targetY, (player.speed||200) * this.staminaFactor(player));
+      // Decision: pass if a teammate is clearly open, shoot if in slot
+      const distToNet = Phaser.Math.Distance.Between(player.container.x, player.container.y, ctx.oppNetX, 350);
+      const inSlot = distToNet < 160;
+      if (inSlot && Phaser.Math.Between(0,100) < 25) {
+        this.attemptShot(player);
+        return;
+      }
+      const mate = this.findOpenTeammate(player, player.team.players);
+      if (mate && this.isPassOpen(player, mate)) {
+        const angleToMate = Math.abs(Phaser.Math.Angle.Between(player.container.x, player.container.y, mate.container.x, mate.container.y));
+        const basePass = inSlot ? 10 : 22;
+        const scaled = Math.floor(basePass * ((window.BH_SETTINGS?.aiPassFreqPct || 100)/100));
+        if (Phaser.Math.Between(0,100) < scaled || (angleToMate < 1.0 && Phaser.Math.Between(0,100) < 40)) {
+          this.passPuck(player, mate);
+        }
+      }
+    }
+
+    isPassOpen(from, to) {
+      const oppTeam = from.team.isTeamA ? this.teamB : this.teamA;
+      const ax = from.container.x, ay = from.container.y;
+      const bx = to.container.x, by = to.container.y;
+      const maxBlockDist = (window.BH_SETTINGS?.passLaneTol) || 32;
+      for (const opp of oppTeam.players) {
+        const px = opp.container.x, py = opp.container.y;
+        const d = this.pointToSegmentDistance(px, py, ax, ay, bx, by);
+        if (d < maxBlockDist) return false;
+      }
+      return true;
+    }
+
+    pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+      const vx = x2 - x1, vy = y2 - y1;
+      const wx = px - x1, wy = py - y1;
+      const c1 = vx*wx + vy*wy;
+      if (c1 <= 0) return Math.hypot(px - x1, py - y1);
+      const c2 = vx*vx + vy*vy;
+      if (c2 <= c1) return Math.hypot(px - x2, py - y2);
+      const b = c1 / c2;
+      const bx2 = x1 + b*vx, by2 = y1 + b*vy;
+      return Math.hypot(px - bx2, py - by2);
     }
 
     decideMovement(player, isOffensive) {
@@ -658,8 +1066,36 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    tryGoalieSave(team) {
+      const goalie = team.goalie;
+      const netLeft = team.isTeamA; // Team A net on left
+      const zoneX = netLeft ? 160 : 1040;
+      const nearNet = netLeft ? (this.puck.x < zoneX) : (this.puck.x > zoneX);
+      if (!nearNet) return;
+      const vx = this.puck.body.velocity.x;
+      const towardNet = netLeft ? (vx < -80) : (vx > 80);
+      if (!towardNet) return;
+      const dToGoalie = Phaser.Math.Distance.Between(goalie.container.x, goalie.container.y, this.puck.x, this.puck.y);
+      if (dToGoalie > 110) return;
+      const puckSpeed = Math.hypot(this.puck.body.velocity.x, this.puck.body.velocity.y);
+  let base = 55 + (goalie.speed||120)*0.05 - Math.min(30, (puckSpeed-300)/10);
+  const diff = (window.BH_SETTINGS?.goalieDiffPct || 100)/100;
+  base *= diff;
+  const chance = Phaser.Math.Clamp(base, 10, 85);
+      if (Phaser.Math.Between(0,100) <= chance) {
+        // Deflect puck away from net area
+        const deflectX = netLeft? goalie.container.x + 140 : goalie.container.x - 140;
+        const deflectY = goalie.container.y + Phaser.Math.Between(-90,90);
+        const outAngle = Phaser.Math.Angle.Between(this.puck.x, this.puck.y, deflectX, deflectY);
+        const newSpeed = Math.max(260, puckSpeed * 0.7);
+        this.puck.body.setVelocity(Math.cos(outAngle)*newSpeed, Math.sin(outAngle)*newSpeed);
+        if (team.isTeamA) gameStats.teamA.saves++; else gameStats.teamB.saves++;
+        logEvent(`${goalie.name} makes a save!`);
+      }
+    }
+
     findOpenTeammate(carrier, teammates) {
-      const passRange = 300;
+      const passRange = (window.BH_SETTINGS?.passRange) || 300;
       let possible = teammates.filter(p => p !== carrier && p.container);
       possible = possible.filter(p => {
         let d = Phaser.Math.Distance.Between(carrier.container.x, carrier.container.y, p.container.x, p.container.y);
@@ -673,6 +1109,7 @@ window.addEventListener('DOMContentLoaded', () => {
     passPuck(carrier, target) {
       if (this.hasPuck !== carrier) return;
       logEvent(`${carrier.name} passes to ${target.name}`);
+      if (sounds.pass) sounds.pass.play();
       if (carrier.container.playerSprite) {
         this.tweens.add({
           targets: carrier.container.playerSprite,
@@ -689,11 +1126,18 @@ window.addEventListener('DOMContentLoaded', () => {
       let speed = 300 + (carrier.passSkill||50);
       this.puck.body.setVelocity(Math.cos(angle)*speed, Math.sin(angle)*speed);
       this.hasPuck = null;
+      if (carrier.team.isTeamA) gameStats.teamA.passes++;
+      else gameStats.teamB.passes++;
+  // Count assists if target scores soon
+  const windowMs = (window.BH_SETTINGS?.assistWindow) || 3000;
+  target._lastPassTime = this.time.now;
+  target._assistWindowMs = windowMs;
     }
 
     attemptShot(player) {
       if (this.hasPuck !== player) return;
       logEvent(`${player.name} takes a shot!`);
+      if (sounds.shot) sounds.shot.play();
       if (player.container.playerSprite) {
         this.tweens.add({
           targets: player.container.playerSprite,
@@ -703,11 +1147,20 @@ window.addEventListener('DOMContentLoaded', () => {
           repeat: 0
         });
       }
-      let goalX = player.container.x<600 ? 1150 : 50;
-      let angle = Phaser.Math.Angle.Between(player.container.x, player.container.y, goalX, 350);
-      let shotSpeed = 400 + (player.shotSkill||50);
-      this.puck.body.setVelocity(Math.cos(angle)*shotSpeed, Math.sin(angle)*shotSpeed);
+  let goalX = player.container.x<600 ? 1150 : 50;
+  let baseAngle = Phaser.Math.Angle.Between(player.container.x, player.container.y, goalX, 350);
+  const skill = player.shotSkill || 50;
+  const accSetting = (window.BH_SETTINGS?.shotAccuracy ?? 70);
+  const spreadBaseDeg = 12 - Math.min(10, Math.floor(skill/10));
+  const spreadFactor = 1.5 - (accSetting/100); // higher accuracy => tighter spread
+  const spread = Phaser.Math.DegToRad(Math.max(1.5, spreadBaseDeg * spreadFactor));
+  const angle = baseAngle + Phaser.Math.FloatBetween(-spread, spread);
+  const powerPct = (window.BH_SETTINGS?.shotPowerPct || 100)/100;
+  let shotSpeed = (360 + skill) * powerPct;
+  this.puck.body.setVelocity(Math.cos(angle)*shotSpeed, Math.sin(angle)*shotSpeed);
       this.hasPuck = null;
+      if (player.team.isTeamA) gameStats.teamA.shots++;
+      else gameStats.teamB.shots++;
     }
 
     checkGoals() {
@@ -719,12 +1172,44 @@ window.addEventListener('DOMContentLoaded', () => {
         this.teamA.goals++;
         this.handleGoalScored(this.teamA);
       }
-      this.updateScoreboard();
+      // Track steals only here; saves are counted in tryGoalieSave()
+      // Track steals: if puck changes possession
+      if (this.hasPuck && this.hasPuck.team) {
+        if (gameStats.possessionTeam && gameStats.possessionTeam !== this.hasPuck.team.name) {
+          if (this.hasPuck.team.isTeamA) gameStats.teamA.steals++;
+          else gameStats.teamB.steals++;
+        }
+      }
+  this.updateScoreboard();
     }
 
     handleGoalScored(scoringTeam) {
       this.isGameActive = false;
       logEvent(`GOAL!!! ${scoringTeam.name} scored!`);
+      if (sounds.goal) sounds.goal.play();
+      // Score flash
+      this.tweens.add({
+        targets: this.scoreText,
+        backgroundColor: '#ff0',
+        duration: 200,
+        yoyo: true,
+        repeat: 4,
+        onComplete: () => {
+          this.scoreText.setBackgroundColor('#000');
+        }
+      });
+      // Particle celebration
+      const emitter = this.add.particles(0, 0, 'goalParticle', {
+        x: { min: 400, max: 800 },
+        y: { min: 200, max: 400 },
+        speed: { min: 100, max: 300 },
+        angle: { min: 0, max: 360 },
+        scale: { start: 1, end: 0 },
+        lifespan: 800,
+        quantity: 40,
+        blendMode: 'ADD'
+      });
+      this.time.delayedCall(1200, () => { emitter.stop(); });
       this.tweens.add({
         targets: this.scoreText,
         backgroundColor: "#0f0",
@@ -746,6 +1231,18 @@ window.addEventListener('DOMContentLoaded', () => {
           this.isGameActive = true;
         }
       });
+      // Check for assist
+      let scoringTeamStats = scoringTeam.isTeamA ? gameStats.teamA : gameStats.teamB;
+      let lastPasser = null;
+      scoringTeam.players.forEach(p => {
+        const win = p._assistWindowMs || 3000;
+        if (p._lastPassTime && this.time.now - p._lastPassTime < win) {
+          scoringTeamStats.assists++;
+          lastPasser = p.name;
+          p._lastPassTime = null;
+          p._assistWindowMs = null;
+        }
+      });
     }
 
     resetPositions(team) {
@@ -758,5 +1255,136 @@ window.addEventListener('DOMContentLoaded', () => {
       team.goalie.container.y = team.goalie.originalPosition.y;
       team.goalie.container.body.setVelocity(0,0);
     }
+
+    // --- Faceoff and overlays ---
+    startFaceoff(kind) {
+      const cx = 600, cy = 350;
+      this.placeFaceoffPositions(this.teamA, true, cx, cy);
+      this.placeFaceoffPositions(this.teamB, false, cx, cy);
+      this.puck.x = cx; this.puck.y = cy;
+      this.puck.body.setVelocity(0,0);
+      this.hasPuck = null;
+      this.isPaused = true;
+      this.showOverlay('Faceoff');
+      this.time.delayedCall(1200, () => {
+        this.hideOverlay();
+        const v = 160;
+        const ang = Phaser.Math.FloatBetween(-Math.PI, Math.PI);
+        this.puck.body.setVelocity(Math.cos(ang)*v, Math.sin(ang)*v);
+        this.isPaused = false;
+      });
+    }
+
+    placeFaceoffPositions(team, isLeft, cx, cy) {
+      const dir = isLeft ? -1 : 1;
+      const spots = {
+        'C': { x: cx + dir*24, y: cy },
+        'LW': { x: cx + dir*90, y: cy - 50 },
+        'RW': { x: cx + dir*90, y: cy + 50 },
+        'LD': { x: cx + dir*160, y: cy - 40 },
+        'RD': { x: cx + dir*160, y: cy + 40 }
+      };
+      team.players.forEach(p => {
+        const r = p.role || (p.isDefense? 'D': 'F');
+        const s = spots[r] || { x: cx + dir*140, y: cy };
+        p.container.x = s.x; p.container.y = s.y;
+        p.container.body.setVelocity(0,0);
+      });
+      team.goalie.container.x = isLeft ? 100 : 1100;
+      team.goalie.container.y = 350;
+      team.goalie.container.body.setVelocity(0,0);
+    }
+
+    showOverlay(text) {
+      if (!this.overlay) {
+        this.overlay = this.add.text(600, 120, text, { fontSize: '28px', color: '#fff', backgroundColor: '#000', padding: {x:12,y:8} }).setOrigin(0.5);
+        this.overlay.setDepth(200);
+      } else {
+        this.overlay.setText(text);
+        this.overlay.setVisible(true);
+      }
+    }
+    hideOverlay() { if (this.overlay) this.overlay.setVisible(false); }
+  }
+
+  let gameStats = {
+    teamA: { shots: 0, passes: 0, possession: 0, steals: 0, saves: 0, assists: 0 },
+    teamB: { shots: 0, passes: 0, possession: 0, steals: 0, saves: 0, assists: 0 },
+    possessionStart: null,
+    possessionTeam: null
+  };
+
+  let leaderboard = [];
+
+  function showSummaryScreen(scene, teamA, teamB) {
+    const summary = scene.add.container(450, 270);
+    const bg = scene.add.rectangle(0, 0, 600, 400, 0x222222, 0.95).setOrigin(0.5);
+    const title = scene.add.text(0, -160, 'Game Summary', { fontSize: '32px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5);
+    const statsText = scene.add.text(0, -80,
+      `${teamA.name} vs ${teamB.name}\n\n` +
+      `Shots: ${gameStats.teamA.shots} - ${gameStats.teamB.shots}\n` +
+      `Passes: ${gameStats.teamA.passes} - ${gameStats.teamB.passes}\n` +
+      `Possession: ${Math.round(gameStats.teamA.possession)}s - ${Math.round(gameStats.teamB.possession)}s\n` +
+      `Steals: ${gameStats.teamA.steals} - ${gameStats.teamB.steals}\n` +
+      `Saves: ${gameStats.teamA.saves} - ${gameStats.teamB.saves}\n` +
+      `Assists: ${gameStats.teamA.assists} - ${gameStats.teamB.assists}\n` +
+      `Final Score: ${teamA.goals} - ${teamB.goals}`,
+      { fontSize: '22px', color: '#fff', align: 'center' }).setOrigin(0.5);
+    const closeBtn = scene.add.text(0, 120, 'Close', { fontSize: '24px', color: '#ff0000', backgroundColor: '#fff', padding: { x: 20, y: 10 } }).setOrigin(0.5).setInteractive();
+    closeBtn.on('pointerdown', () => { summary.destroy(); });
+    summary.add([bg, title, statsText, closeBtn]);
+    summary.setDepth(100);
+  }
+
+  function showPostGameStats(stats) {
+    const statsDiv = document.getElementById('postGameStats');
+    if (!statsDiv) return;
+    statsDiv.innerHTML = `
+      <h2>Game Stats</h2>
+      <table>
+        <tr><th></th><th>Team A</th><th>Team B</th></tr>
+        <tr><td>Shots</td><td>${stats.teamA.shots}</td><td>${stats.teamB.shots}</td></tr>
+        <tr><td>Passes</td><td>${stats.teamA.passes}</td><td>${stats.teamB.passes}</td></tr>
+        <tr><td>Possession (sec)</td><td>${Math.round(stats.teamA.possession/1000)}</td><td>${Math.round(stats.teamB.possession/1000)}</td></tr>
+        <tr><td>Steals</td><td>${stats.teamA.steals}</td><td>${stats.teamB.steals}</td></tr>
+        <tr><td>Saves</td><td>${stats.teamA.saves}</td><td>${stats.teamB.saves}</td></tr>
+        <tr><td>Assists</td><td>${stats.teamA.assists}</td><td>${stats.teamB.assists}</td></tr>
+      </table>
+    `;
+  }
+
+  function endGame() {
+    this.isGameActive = false;
+    document.getElementById('gameCanvas').style.display = 'none';
+    showSummaryScreen(this, this.teamA, this.teamB);
+    // Add to leaderboard
+    leaderboard.push({
+      teamA: gameStats.teamA,
+      teamB: gameStats.teamB,
+      date: new Date().toLocaleString()
+    });
+    // Sort leaderboard by teamA shots (example)
+    leaderboard.sort((a, b) => b.teamA.shots - a.teamA.shots);
+    showPostGameStats(gameStats);
+    document.getElementById('postGameStats').style.display = 'block';
+    showLeaderboard();
+  }
+
+  function showLeaderboard() {
+    const statsDiv = document.getElementById('postGameStats');
+    if (!statsDiv) return;
+    let html = statsDiv.innerHTML;
+    html += `<h3>Leaderboard (Top 5)</h3><table><tr><th>Date</th><th>Team A Shots</th><th>Team B Shots</th></tr>`;
+    leaderboard.slice(0,5).forEach(entry => {
+      html += `<tr><td>${entry.date}</td><td>${entry.teamA.shots}</td><td>${entry.teamB.shots}</td></tr>`;
+    });
+    html += `</table>`;
+    statsDiv.innerHTML = html;
+  }
+
+  function startGame() {
+    document.getElementById('gameCanvas').style.display = 'block';
+    document.getElementById('postGameStats').style.display = 'none';
+    // ...existing code...
   }
 });

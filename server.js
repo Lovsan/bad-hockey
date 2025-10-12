@@ -9,11 +9,17 @@ let webhookConfig = {
   channelId: '1336113275959513129'
 };
 
-function sendWebhook(eventType, payload) {
+function sendWebhook(eventType, payload, socket) {
   const axiosPayload = { event: eventType, channelId: webhookConfig.channelId, ...payload };
   require('axios').post(webhookConfig.url, axiosPayload)
-    .then(() => console.log(`Webhook sent: ${eventType}`))
-    .catch(err => console.error('Webhook error:', err.message));
+    .then(() => {
+      console.log(`Webhook sent: ${eventType}`);
+      if (socket) socket.emit('webhook_status', { event: eventType, status: 'success' });
+    })
+    .catch(err => {
+      console.error('Webhook error:', err.message);
+      if (socket) socket.emit('webhook_status', { event: eventType, status: 'error', error: err.message });
+    });
 }
 
 const app = express();
@@ -33,31 +39,41 @@ app.post('/api/webhook-config', express.json(), (req, res) => {
 });
 
 const games = {};
+const usernames = new Map(); // socket.id -> username
 
 io.on('connection', (socket) => {
   console.log('A user connected:', socket.id);
-  sendWebhook('user_connected', { userId: socket.id });
+  sendWebhook('user_connected', { userId: socket.id }, socket);
+
+  socket.on('set_username', ({ username }) => {
+    const clean = String(username||'').trim().slice(0,16);
+    usernames.set(socket.id, clean || `Player-${socket.id.slice(0,4)}`);
+    io.to(socket.id).emit('system', { message: `You are now known as ${usernames.get(socket.id)}` });
+  });
 
   socket.on('chat', (msg) => {
-    io.emit('chat', msg);
-    sendWebhook('chat_message', { userId: socket.id, message: msg });
+    const name = usernames.get(socket.id) || `Player-${socket.id.slice(0,4)}`;
+    const formatted = `${name}: ${msg}`;
+    io.emit('chat', formatted);
+    sendWebhook('chat_message', { userId: socket.id, message: formatted }, socket);
   });
 
   socket.on('new_game', (data) => {
-    sendWebhook('new_game', { userId: socket.id, ...data });
+    sendWebhook('new_game', { userId: socket.id, ...data }, socket);
   });
 
   socket.on('goal_scored', (data) => {
-    sendWebhook('goal_scored', { userId: socket.id, ...data });
+    sendWebhook('goal_scored', { userId: socket.id, ...data }, socket);
   });
 
   socket.on('game_end', (data) => {
-    sendWebhook('game_end', { userId: socket.id, ...data });
+    sendWebhook('game_end', { userId: socket.id, ...data }, socket);
   });
 
   socket.on('disconnect', () => {
     console.log('User disconnected:', socket.id);
-    sendWebhook('user_disconnected', { userId: socket.id });
+    usernames.delete(socket.id);
+    sendWebhook('user_disconnected', { userId: socket.id }, socket);
   });
 
   socket.on('create_game', (data, cb) => {
@@ -95,4 +111,15 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
+});
+
+// Minimal login endpoints (stateless for now)
+app.post('/api/login', express.json(), (req, res) => {
+  const name = String(req.body?.username || '').trim().slice(0,16);
+  if (!name) return res.status(400).json({ error: 'Invalid name' });
+  // In a real app, enforce uniqueness and persist. Here we accept any non-empty name.
+  res.json({ username: name });
+});
+app.post('/api/logout', (req, res) => {
+  res.json({ ok: true });
 });
