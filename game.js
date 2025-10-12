@@ -419,6 +419,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let music;
 
   function preloadSounds(scene) {
+    // Attempt to load remote assets; if they 404 we'll guard usage in create()
     scene.load.audio('goal', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/goal.mp3');
     scene.load.audio('shot', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/shot.mp3');
     scene.load.audio('pass', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/pass.mp3');
@@ -431,14 +432,18 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     preload() {
       preloadSounds(this);
+      // Particle texture (guarded in use if missing)
       this.load.image('goalParticle', 'https://cdn.jsdelivr.net/gh/loyso/bad-hockey-assets/goal-particle.png');
     }
     create() {
-      sounds.goal = this.sound.add('goal');
-      sounds.shot = this.sound.add('shot');
-      sounds.pass = this.sound.add('pass');
-      music = this.sound.add('bgmusic', { loop: true, volume: 0.5 });
-      music.play();
+      // Safe audio creation: only add if present in cache
+      const hasAudio = (k) => !!(this.cache?.audio && (this.cache.audio.has?.(k) || this.cache.audio.exists?.(k)));
+      const safeAddSound = (k, cfg) => hasAudio(k) ? this.sound.add(k, cfg) : null;
+      sounds.goal = safeAddSound('goal');
+      sounds.shot = safeAddSound('shot');
+      sounds.pass = safeAddSound('pass');
+      music = safeAddSound('bgmusic', { loop: true, volume: 0.5 });
+      if (music) { try { music.play(); } catch(e) {} }
       // Build teams
       const teamASelect = document.getElementById('teamASelect');
       const teamBSelect = document.getElementById('teamBSelect');
@@ -1618,7 +1623,9 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       });
       // Particle celebration
-      const emitter = this.add.particles(0, 0, 'goalParticle', {
+      let emitter = null;
+      if (this.textures?.exists?.('goalParticle')) {
+        emitter = this.add.particles(0, 0, 'goalParticle', {
         x: { min: 400, max: 800 },
         y: { min: 200, max: 400 },
         speed: { min: 100, max: 300 },
@@ -1627,8 +1634,9 @@ window.addEventListener('DOMContentLoaded', () => {
         lifespan: 800,
         quantity: 40,
         blendMode: 'ADD'
-      });
-      this.time.delayedCall(1200, () => { emitter.stop(); });
+        });
+        this.time.delayedCall(1200, () => { emitter && emitter.stop && emitter.stop(); });
+      }
       this.tweens.add({
         targets: this.scoreText,
         backgroundColor: "#0f0",

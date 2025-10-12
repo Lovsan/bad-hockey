@@ -10,8 +10,9 @@ let webhookConfig = {
 };
 
 function sendWebhook(eventType, payload, socket) {
-  const axiosPayload = { event: eventType, channelId: webhookConfig.channelId, ...payload };
-  require('axios').post(webhookConfig.url, axiosPayload)
+  // Discord expects a JSON with a 'content' field for simple messages.
+  const content = `[${eventType}] ${JSON.stringify(payload || {})}`.slice(0, 1800);
+  require('axios').post(webhookConfig.url, { content })
     .then(() => {
       console.log(`Webhook sent: ${eventType}`);
       if (socket) socket.emit('webhook_status', { event: eventType, status: 'success' });
