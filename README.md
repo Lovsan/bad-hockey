@@ -1,28 +1,81 @@
 # 🏒 Bad Hockey 🏒 
 
-##BE AWARE THIS IS NOT PLAYABLE GAME AT ALL YET, JUST LITTLE DEMO HOW IT LOOKS LIKE NOW :)
+Welcome to **Bad Hockey**, the ultimate 4 Nations hockey game! Control your favorite team and experience exciting hockey action right in your browser.
 
-Welcome to **Bad Hockey**, the hockey simulation game that's currently in development and, well, a bit rough around the edges. But hey, Rome wasn't built in a day, and neither was Wayne Gretzky's career!
+## 🎮 How to Play
 
-## 🚀 Current Status: Development Chaos 🚀
+### Quick Start
+1. Open `index.html` in your browser to access the landing page
+2. Choose your game mode:
+   - **AI vs AI**: Watch two teams battle it out automatically
+   - **Multiplayer**: Take control of Team A and play against AI
 
-The game is in its **early development stage**, which means it's buggy, the players don't always listen (kind of like real hockey players), and the AI is still learning how to skate. But don't worry, we're getting there slowly but surely. If you're interested in helping out, feel free to reach out! We could use all the help we can get, especially if you know how to make virtual players stop skating into the boards.
+### Multiplayer Controls
+- **Arrow Keys**: Move your controlled player
+- **SPACE**: Pass to teammate or shoot (context-aware)
+- **TAB**: Switch control between players on your team
+- **P**: Pause/Resume the game
 
-### 🎮 Future Plans 🎮
+## 🚀 Current Status
 
-- **Multiplayer Madness**: Soon, you'll be able to play locally on the same PC/laptop, or take the game on the go with mobile/tablet versions (both online and offline). And yes, we're working on multiplayer over the internet so you can challenge your friends or random strangers to a game of virtual hockey.
-  
-- **Localization Love**: We plan to localize the game for a few countries, including Sweden, the USA, and Canada. If there's enough interest, we might even add more languages. Because nothing says "hockey" like yelling at your screen in multiple languages.
+The game is playable and features:
+- ✅ Full multiplayer player control
+- ✅ AI vs AI mode
+- ✅ 4 international teams (Canada, Finland, Sweden, USA)
+- ✅ Real player stats and abilities
+- ✅ Responsive design for desktop and mobile
+- ✅ Webhook integration for live game notifications
+- ✅ Beautiful landing page
 
-- **NHL Dreams**: After the 4 Nations Tournament, we'll shift our focus to the NHL and start working on **Version 2** of the game. Expect some big changes and hopefully fewer bugs.
+### 🎮 Game Modes
 
-## 🛠️ Features (Planned and Current) 🛠️
+**AI vs AI Mode** (`game-v1.0.html`)
+- Watch AI-controlled teams compete
+- Perfect for observing gameplay mechanics
+- No player input required
 
-- **Player Attributes**: Players have stamina, strength, speed, age, and more. Some players even have special skills that could lead you to victory... if the stars align just right.
-  
-- **Standalone AI vs AI**: For now, it's just AI vs AI, but we're working on adding local multiplayer and online multiplayer soon. Because who doesn't want to lose to their friends in a virtual hockey game?
+**Multiplayer Mode** (`game-multiplayer.html`)
+- Control Team A with keyboard
+- AI controls Team B and assists your teammates
+- Full tactical control over one team
 
-- **3D Version in the Works**: Yes, you read that right! We're working on a **3D version** of the game using Python. Because 2D hockey is so last season.
+## 🔔 Webhook Integration
+
+Get real-time Discord notifications for game events!
+
+To enable webhooks, edit the `WEBHOOK_CONFIG` in either game file:
+
+```javascript
+const WEBHOOK_CONFIG = {
+  enabled: true,
+  url: 'YOUR_DISCORD_WEBHOOK_URL_HERE'
+};
+```
+
+Webhook notifications include:
+- 🎮 Game start (teams, duration)
+- ⚡ Goals scored (scorer, current score, time remaining)
+- 🏆 Game end (final score, winner)
+
+## 🛠️ Features
+
+- **Player Attributes**: Each player has unique speed, passing, and shooting skills based on real hockey stars
+- **Dynamic AI**: Intelligent positioning, passing plays, and strategic decision-making
+- **Multiplayer Control**: Full keyboard control of one team with AI assistance
+- **Mobile Responsive**: Play on desktop, tablet, or mobile devices
+- **Visual Feedback**: Score updates, event log, and animations
+
+## 🚧 Development Status
+
+The game is in active development! While it's playable and fun, expect some quirks as we continue to polish and improve. We're working hard to have a fully polished version ready for the **4 Nations Tournament**.
+
+### 🎯 Future Plans
+
+- **Online Multiplayer**: Play against friends over the internet
+- **Localization**: Support for multiple languages (Swedish, English, French)
+- **NHL Mode**: Expanding to include NHL teams after the 4 Nations Tournament
+- **Enhanced Graphics**: Improved animations and visual effects
+- **3D Version**: Exploring a 3D version using modern game engines
 
 ## 🤝 How You Can Help 🤝
 

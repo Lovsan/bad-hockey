@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Bad Hockey - Fixed Edition</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bad Hockey - AI vs AI Mode</title>
 
   <!-- Phaser 3 from CDN (version 3.60.0) -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
@@ -135,11 +136,46 @@
       border: 2px solid #fff;
       display: none; /* hidden until Start Game */
     }
+
+    .back-link {
+      display: inline-block;
+      margin: 20px;
+      padding: 10px 20px;
+      background: #555;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 5px;
+      transition: background 0.3s;
+    }
+
+    .back-link:hover {
+      background: #777;
+    }
+
+    @media (max-width: 1250px) {
+      #gameCanvas {
+        width: 100%;
+        height: auto;
+        max-width: 1200px;
+      }
+      body {
+        overflow-x: auto;
+      }
+      .team-selection {
+        flex-direction: column;
+        gap: 20px;
+      }
+      .team-panel {
+        width: 100%;
+        max-width: 400px;
+        margin: 0 auto;
+      }
+    }
   </style>
 </head>
 <body>
   <header>
-    <h1>BAD HOCKEY</h1>
+    <h1>BAD HOCKEY - AI vs AI</h1>
     <div class="flags">
       <img src="https://flagcdn.com/ca.svg" alt="Canada">
       <img src="https://flagcdn.com/fi.svg" alt="Finland">
@@ -147,6 +183,8 @@
       <img src="https://flagcdn.com/us.svg" alt="USA">
     </div>
   </header>
+
+  <a href="index.html" class="back-link">← Back to Home</a>
 
   <!-- Team selection panels -->
   <div class="team-selection">
@@ -170,6 +208,38 @@
   <div id="gameCanvas"></div>
 
   <script>
+  /*******************************************
+   * 0) Webhook Configuration
+   *******************************************/
+  const WEBHOOK_CONFIG = {
+    enabled: false, // Set to true to enable webhooks
+    url: '', // Add your Discord webhook URL here
+  };
+
+  async function sendWebhook(eventType, data) {
+    if (!WEBHOOK_CONFIG.enabled || !WEBHOOK_CONFIG.url) return;
+    
+    try {
+      const embed = {
+        embeds: [{
+          title: `🏒 ${eventType}`,
+          description: data.message,
+          color: eventType.includes('GOAL') ? 0x00ff00 : 0xff0000,
+          fields: data.fields || [],
+          timestamp: new Date().toISOString()
+        }]
+      };
+      
+      await fetch(WEBHOOK_CONFIG.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(embed)
+      });
+    } catch (error) {
+      console.error('Webhook error:', error);
+    }
+  }
+
   /*******************************************
    * 1) Roster Data & Team Selection
    *******************************************/
@@ -343,6 +413,15 @@
       this.gameTimer = 180; // 3 min
       this.eventLog = [];
 
+      // Send game start webhook
+      sendWebhook('GAME START', {
+        message: `New AI vs AI game started: ${this.teamA.name} vs ${this.teamB.name}`,
+        fields: [
+          { name: 'Team A', value: this.teamA.name, inline: true },
+          { name: 'Team B', value: this.teamB.name, inline: true },
+          { name: 'Duration', value: '3 minutes', inline: true }
+        ]
+      });
         this.userControlledIndex = 0;
         this.userControlKeys = this.input.keyboard.addKeys({
           up: Phaser.Input.Keyboard.KeyCodes.W,
@@ -423,10 +502,21 @@
           if (this.gameTimer <= 0) {
             this.isGameActive = false;
             this.scoreText.setText("Time's up!");
-            this.logEvent("Game Over! Final Score: " +
+            const finalMsg = "Game Over! Final Score: " +
               `${this.teamA.name} ${this.teamA.goals} - ` +
-              `${this.teamB.goals} ${this.teamB.name}`
-            );
+              `${this.teamB.goals} ${this.teamB.name}`;
+            this.logEvent(finalMsg);
+            
+            // Send game end webhook
+            sendWebhook('GAME END', {
+              message: finalMsg,
+              fields: [
+                { name: this.teamA.name, value: `${this.teamA.goals} goals`, inline: true },
+                { name: this.teamB.name, value: `${this.teamB.goals} goals`, inline: true },
+                { name: 'Winner', value: this.teamA.goals > this.teamB.goals ? this.teamA.name : 
+                        (this.teamB.goals > this.teamA.goals ? this.teamB.name : 'TIE'), inline: true }
+              ]
+            });
           }
         }
       });
@@ -861,7 +951,19 @@
 
     handleGoalScored(scoringTeam) {
       this.isGameActive = false;
-      this.logEvent(`GOAL!!! ${scoringTeam.name} scored!`);
+      const goalMsg = `GOAL!!! ${scoringTeam.name} scored!`;
+      this.logEvent(goalMsg);
+      
+      // Send goal webhook
+      sendWebhook('⚡ GOAL SCORED!', {
+        message: goalMsg,
+        fields: [
+          { name: 'Scoring Team', value: scoringTeam.name, inline: true },
+          { name: 'Score', value: `${this.teamA.name} ${this.teamA.goals} - ${this.teamB.goals} ${this.teamB.name}`, inline: false },
+          { name: 'Time Remaining', value: `${this.gameTimer}s`, inline: true }
+        ]
+      });
+      
       // simple tween flash
       this.tweens.add({
         targets: this.scoreText,
