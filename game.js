@@ -442,6 +442,20 @@ window.addEventListener('DOMContentLoaded', () => {
             this.hasPuck = p;
             this.puck.body.setVelocity(0,0);
             logEvent(`${p.name} picked up the puck!`);
+            // One-timer: quick pass received in the slot triggers immediate shot
+            const now = this.time.now;
+            const quick = (p._lastPassTime && (now - p._lastPassTime) < 600);
+            if (quick && !p.isDefense && this.isGameActive && !this.isPaused) {
+              const goalX = p.container.x < 600 ? 1150 : 50;
+              const dNet = Phaser.Math.Distance.Between(p.container.x, p.container.y, goalX, 350);
+              if (dNet < 180) {
+                this.time.delayedCall(60, () => {
+                  if (this.hasPuck === p && this.isGameActive && !this.isPaused) {
+                    this.attemptShot(p, { accBonus: 8 });
+                  }
+                });
+              }
+            }
           }
         });
       });
@@ -451,8 +465,35 @@ window.addEventListener('DOMContentLoaded', () => {
             this.hasPuck = p;
             this.puck.body.setVelocity(0,0);
             logEvent(`${p.name} picked up the puck!`);
+            // One-timer for Team B as well
+            const now = this.time.now;
+            const quick = (p._lastPassTime && (now - p._lastPassTime) < 600);
+            if (quick && !p.isDefense && this.isGameActive && !this.isPaused) {
+              const goalX = p.container.x < 600 ? 1150 : 50;
+              const dNet = Phaser.Math.Distance.Between(p.container.x, p.container.y, goalX, 350);
+              if (dNet < 180) {
+                this.time.delayedCall(60, () => {
+                  if (this.hasPuck === p && this.isGameActive && !this.isPaused) {
+                    this.attemptShot(p, { accBonus: 8 });
+                  }
+                });
+              }
+            }
           }
         });
+      });
+      // Dev Mode pause/frame-step controls
+      this.stepOnce = false;
+      this.input.keyboard.on('keydown-P', () => {
+        if (!window.BH_SETTINGS?.devMode) return;
+        this.isPaused = !this.isPaused;
+        this.updatePauseOverlay();
+      });
+      this.input.keyboard.on('keydown-PERIOD', () => {
+        if (!window.BH_SETTINGS?.devMode) return;
+        if (this.isPaused) {
+          this.stepOnce = true;
+        }
       });
       // Timer event (handles periods and intermission)
       this.time.addEvent({
@@ -494,7 +535,18 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     update() {
-      if (!this.isGameActive || this.isPaused) return;
+      if (!this.isGameActive) return;
+      if (this.isPaused) {
+        if (window.BH_SETTINGS?.devMode && this.stepOnce) {
+          this.stepOnce = false;
+          this.doGameStep();
+        }
+        return;
+      }
+      this.doGameStep();
+    }
+
+    doGameStep() {
       // Smoother player movement: add friction and velocity clamping
       this.teamA.players.concat(this.teamB.players).forEach(p => {
         if (p.container && p.container.body) {
@@ -549,8 +601,10 @@ window.addEventListener('DOMContentLoaded', () => {
       this.renderPuckTrail();
       // Optional pass lane debug
       this.renderPassDebug();
-  // Optional shot cone overlay
-  this.renderShotCone();
+      // Optional shot cone overlay
+      this.renderShotCone();
+      // Dev HUD labels
+      this.updateDevHUDs();
       // Update username label to follow user-controlled player
       if (this.userNameLabel && this.teamA?.players?.length) {
         const p = this.teamA.players[this.userControlledIndex];
@@ -576,6 +630,14 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!this.isGameActive && !this.isPaused && this.gameTimer <= 0) {
         showSummaryScreen(this, this.teamA, this.teamB);
       }
+    }
+
+    updatePauseOverlay() {
+      if (!this.pauseLabel) {
+        this.pauseLabel = this.add.text(600, 100, 'PAUSED (Dev)', { fontSize: '26px', color: '#fff', backgroundColor: '#000', padding: {x:12,y:6} }).setOrigin(0.5);
+        this.pauseLabel.setDepth(250);
+      }
+      this.pauseLabel.setVisible(!!this.isPaused && !!window.BH_SETTINGS?.devMode);
     }
 
     // --- MyHockeyScene helpers ---
@@ -738,6 +800,10 @@ window.addEventListener('DOMContentLoaded', () => {
         p.originalPosition = { x, y };
         p.team = team;
         p.stamina = 100;
+        // Dev HUD label (role + energy), toggled in Dev Mode
+        p.devHud = this.add.text(x, y - 36, '', { fontSize: '12px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+        p.devHud.setDepth(5);
+        p.devHud.setVisible(false);
       });
       const gx = team.isTeamA ? 100 : 1100;
       const gy = 350;
@@ -802,6 +868,22 @@ window.addEventListener('DOMContentLoaded', () => {
       this.scoreText.setText(
         `P${this.period}  ${this.teamA.name}: ${this.teamA.goals}  —  ${this.gameTimer}s  —  ${this.teamB.name}: ${this.teamB.goals}`
       );
+    }
+
+    updateDevHUDs() {
+      const show = !!window.BH_SETTINGS?.devMode;
+      const updateOne = (p) => {
+        if (!p.devHud || !p.container) return;
+        const energy = Math.round(p.stamina || 0);
+        const role = p.role || (p.isDefense ? 'D' : 'F');
+        p.devHud.setPosition(p.container.x, p.container.y - 36);
+        p.devHud.setText(`${role}  E:${energy}`);
+        const col = energy > 66 ? '#00ff88' : energy > 33 ? '#ffd166' : '#ff4d4d';
+        p.devHud.setColor(col);
+        p.devHud.setVisible(show);
+      };
+      this.teamA.players.forEach(updateOne);
+      this.teamB.players.forEach(updateOne);
     }
 
     // --- AI and gameplay helpers ---
@@ -1187,7 +1269,7 @@ window.addEventListener('DOMContentLoaded', () => {
   target._assistWindowMs = windowMs;
     }
 
-    attemptShot(player) {
+    attemptShot(player, opts) {
       if (this.hasPuck !== player) return;
       logEvent(`${player.name} takes a shot!`);
       if (sounds.shot) sounds.shot.play();
@@ -1203,7 +1285,9 @@ window.addEventListener('DOMContentLoaded', () => {
   let goalX = player.container.x<600 ? 1150 : 50;
   let baseAngle = Phaser.Math.Angle.Between(player.container.x, player.container.y, goalX, 350);
   const skill = player.shotSkill || 50;
-  const accSetting = (window.BH_SETTINGS?.shotAccuracy ?? 70);
+  const baseAcc = (window.BH_SETTINGS?.shotAccuracy ?? 70);
+  const accBonus = Math.max(0, Math.min(30, (opts && opts.accBonus) ? opts.accBonus : 0));
+  const accSetting = Math.min(100, baseAcc + accBonus);
   const spreadBaseDeg = 12 - Math.min(10, Math.floor(skill/10));
   const spreadFactor = 1.5 - (accSetting/100); // higher accuracy => tighter spread
   const spread = Phaser.Math.DegToRad(Math.max(1.5, spreadBaseDeg * spreadFactor));
