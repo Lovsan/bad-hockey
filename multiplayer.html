@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bad Hockey - Multiplayer Lobby</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>BAD HOCKEY</h1>
+  </header>
+  <main style="max-width:400px;margin:40px auto;text-align:center;">
+    <h2>Multiplayer Lobby</h2>
+    <div id="lobbyStatus">Connecting...</div>
+    <div id="lobbyActions" style="display:none;">
+      <button onclick="createGame()" class="start-game-btn">Create Game</button>
+      <input id="joinCode" type="text" placeholder="Game Code" style="width:60%" />
+      <button onclick="joinGame()" class="start-game-btn">Join Game</button>
+    </div>
+    <div id="lobbyMessage"></div>
+    <br>
+    <button onclick="location.href='landing.html'" class="start-game-btn">Back to Landing</button>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    socket.on('connect', () => {
+      document.getElementById('lobbyStatus').textContent = 'Connected!';
+      document.getElementById('lobbyActions').style.display = '';
+    });
+    function createGame() {
+      socket.emit('create_game', {}, (code) => {
+        document.getElementById('lobbyMessage').textContent = 'Game created! Share code: ' + code;
+        setTimeout(() => {
+          window.location.href = `index.html?multiplayer=${code}&player=0`;
+        }, 1200);
+      });
+    }
+    function joinGame() {
+      const code = document.getElementById('joinCode').value.trim();
+      if (!code) return;
+      socket.emit('join_game', { code }, (success) => {
+        if (success) {
+          document.getElementById('lobbyMessage').textContent = 'Joined game!';
+          setTimeout(() => {
+            window.location.href = `index.html?multiplayer=${code}&player=1`;
+          }, 1200);
+        } else {
+          document.getElementById('lobbyMessage').textContent = 'Failed to join game.';
+        }
+      });
+    }
+  </script>
+</body>
+</html>

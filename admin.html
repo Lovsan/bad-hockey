@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Webhook Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="team-panel" style="max-width:400px;margin:40px auto;">
+    <h2>Webhook Settings</h2>
+    <form id="webhookForm">
+      <label>Webhook URL:</label><br>
+      <input type="text" id="webhookUrl" style="width:100%" /><br><br>
+      <label>Channel ID:</label><br>
+      <input type="text" id="channelId" style="width:100%" /><br><br>
+      <button type="submit">Save</button>
+    </form>
+    <div id="webhookStatus" style="margin-top:10px;"></div>
+  </div>
+  <script>
+    fetch('/api/webhook-config').then(r=>r.json()).then(cfg => {
+      document.getElementById('webhookUrl').value = cfg.url || '';
+      document.getElementById('channelId').value = cfg.channelId || '';
+    });
+    document.getElementById('webhookForm').onsubmit = function(e) {
+      e.preventDefault();
+      fetch('/api/webhook-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: document.getElementById('webhookUrl').value,
+          channelId: document.getElementById('channelId').value
+        })
+      }).then(r=>r.json()).then(res => {
+        document.getElementById('webhookStatus').textContent = res.message;
+      });
+    };
+  </script>
+</body>
+</html>
