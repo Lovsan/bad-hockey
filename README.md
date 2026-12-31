@@ -66,3 +66,36 @@ Playable with tactics like roles/zone positioning, smart passing, goalie saves, 
 ## License
 
 MIT
+
+
+## Bad Hockey 2.0 — UI and international teams
+
+The `feature/bad-hockey-2-ui-teams` branch introduces the first 2.0 foundation while retaining Phaser 3 and the existing match implementation.
+
+### Included in this branch
+
+- Responsive dark sports-broadcast visual refresh and sticky navigation.
+- New international team overview section.
+- Eight additional selectable nations: Norway, Czechia, Slovakia, Switzerland, Germany, Denmark, Latvia, and Great Britain.
+- Separate `teams-expanded.js` roster data file, loaded before `game.js`.
+- Expanded rosters use fictional player profiles and gameplay ratings. They are not real-world national-team rosters.
+
+### Run locally
+
+1. Check out `feature/bad-hockey-2-ui-teams`.
+2. Run `npm install`.
+3. Run `npm start`.
+4. Open `http://localhost:3000`.
+
+The original team-selection controls and Phaser match start remain in place. The expanded teams are merged into the existing team registry before the selectors are rendered.
+
+### Next development steps
+
+- Replace fictional roster entries with a maintained, licensed player-data source if real rosters are desired.
+- Add team crests, home/away kits, player portraits and detailed roster filtering.
+- Add automated smoke tests for team selection and game startup.
+- Continue with the tournament and season navigation screens in a later milestone.
+
+### Deployment security reminder
+
+Do not commit Discord webhook URLs or other secrets. Store webhook credentials in server-side environment variables and rotate any credential that has previously been committed to a public repository.
