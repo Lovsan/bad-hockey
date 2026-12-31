@@ -306,6 +306,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  // Merge the Bad Hockey 2.0 international expansion before building team selectors.
+  Object.assign(ALL_TEAMS, window.BH_EXTRA_TEAMS || {});
+
   // Team selection UI
   function renderTeamSelection() {
     const container = document.getElementById('teamSelection');
